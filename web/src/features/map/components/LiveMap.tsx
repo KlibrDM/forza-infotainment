@@ -1,0 +1,62 @@
+import L from "leaflet";
+import { ImageOverlay, MapContainer } from "react-leaflet";
+
+import { MAP_CONFIG } from "@/config/map";
+import { CalibrationLayer } from "@/features/map/components/CalibrationLayer";
+import { CarMarker } from "@/features/map/components/CarMarker";
+import { FollowController } from "@/features/map/components/FollowController";
+import { TrailLayer } from "@/features/map/components/TrailLayer";
+import type { MapProjection } from "@/features/map/hooks/useMapProjection";
+import { IMAGE_BOUNDS, IMAGE_CENTER } from "@/features/map/lib/coords";
+import { cn } from "@/lib/utils";
+import { useSettingsStore } from "@/stores/settingsStore";
+
+type Props = {
+  projection: MapProjection;
+  calibrating: boolean;
+  onReady: (map: L.Map) => void;
+  onImageError: () => void;
+};
+
+/**
+ * Pixel-space map (CRS.Simple) showing a single large image.
+ * For very large maps (> ~16k px) switch ImageOverlay to a TileLayer of pre-cut tiles.
+ */
+export function LiveMap({
+  projection,
+  calibrating,
+  onReady,
+  onImageError,
+}: Props) {
+  const showTrail = useSettingsStore((s) => s.mapShowTrail);
+
+  return (
+    <MapContainer
+      ref={(map) => {
+        if (map) onReady(map);
+      }}
+      crs={L.CRS.Simple}
+      center={IMAGE_CENTER}
+      zoom={MAP_CONFIG.initialZoom}
+      maxBounds={IMAGE_BOUNDS.pad(0.25)}
+      minZoom={-2}
+      maxZoom={MAP_CONFIG.maxZoomBeyondNative}
+      zoomSnap={0.25}
+      zoomDelta={0.5}
+      wheelPxPerZoomLevel={90}
+      zoomControl={false}
+      attributionControl={false}
+      className={cn("h-full w-full", calibrating && "cursor-crosshair")}
+    >
+      <ImageOverlay
+        url={MAP_CONFIG.imageUrl}
+        bounds={IMAGE_BOUNDS}
+        eventHandlers={{ error: onImageError }}
+      />
+      {showTrail && <TrailLayer projection={projection} />}
+      {calibrating && <CalibrationLayer projection={projection} />}
+      <CarMarker projection={projection} />
+      <FollowController projection={projection} enabled={!calibrating} />
+    </MapContainer>
+  );
+}

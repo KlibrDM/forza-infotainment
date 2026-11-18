@@ -1,0 +1,150 @@
+# CLAUDE.md
+
+Guidance for Claude (and humans) contributing to **Forza Infotainment**: an external infotainment screen for
+Forza Horizon 6, fed by the game's UDP "Data Out" telemetry.
+
+## Project shape
+
+Two parts, one repo:
+
+| Part | Path | Stack |
+| --- | --- | --- |
+| Host app | `forza_infotainment/` | Python 3.10+, asyncio, aiohttp, PySide6 (Qt desktop UI) |
+| Infotainment screen | `web/` | React 19, Vite, TypeScript, Tailwind v4, shadcn/ui (Radix), Zustand, TanStack Query, dayjs, Leaflet |
+
+```
+Forza ──UDP──▶ TelemetryListener ──▶ TelemetryHub ──WebSocket /ws──▶ React app ──▶ telemetryStore (Zustand)
+                                          ▲
+                 WebServer (aiohttp) serves web/dist + /ws + /api/status on ONE port (default 8080)
+```
+
+The Python app serves the **built** web app (`web/dist`). In dev, Vite (5173) proxies `/ws` and `/api` to 8080, so
+frontend code always uses **same-origin URLs**. Never hard-code hosts or ports in the frontend.
+
+## Commands
+
+```bash
+launch.bat                                   # Windows: first-run setup + start the desktop app
+.venv\Scripts\python -m forza_infotainment   # desktop app  (--headless for no UI, --help for options)
+.venv\Scripts\python tools\simulate_forza.py # fake 60 Hz telemetry, car drives a loop on the map
+.venv\Scripts\python -m pytest -q            # Python tests
+cd web && npm run dev                        # Vite dev server (needs the Python app on :8080)
+cd web && npm run lint && npm test && npm run build   # web checks (build also type-checks)
+```
+
+If pip fails with `CERTIFICATE_VERIFY_FAILED` (TLS-inspecting antivirus or proxy), add `--use-feature=truststore`.
+
+## Definition of done
+
+Before calling a change finished, run what applies, and report failures honestly:
+
+1. `python -m pytest -q` (Python changes)
+2. `npm run lint`, `npm test`, `npm run build` in `web/` (web changes; the build also runs `tsc -b`)
+3. For UI changes, run the Python app + `tools/simulate_forza.py` + `npm run dev` and check the screen in a browser.
+   Test at a landscape tablet size (e.g. 1366×800); the layout targets landscape tablets and monitors.
+4. Rebuild `web/dist` when the Python app should serve the change.
+
+CI (`.github/workflows/ci.yml`) runs the same checks on every push/PR.
+
+## Python host app (`forza_infotainment/`)
+
+- **Threading model:** `backend.py` runs one asyncio loop on a background thread. All socket and server work
+  happens on that loop. Front ends (Qt GUI, headless CLI) call the thread-safe `Backend` methods, which return
+  `concurrent.futures.Future`s, and read state via `Backend.snapshot()` (an immutable dataclass).
+  Never touch aiohttp or transport objects from the Qt thread.
+- **Qt:** results from the loop thread reach widgets through Qt `Signal`s (queued). Blocking work (e.g. LAN IP
+  discovery) runs in `QThreadPool`, never on the UI thread. Pages live in `ui/pages/`; shared widgets in `ui/widgets.py`;
+  colors and QSS in `ui/theme.py`.
+- **Packets:** `telemetry/packet.py` holds the layouts (`sled`, `fm7_dash`, `fh_dash`, `fm2023_dash`), selected by
+  packet size. `fh_dash` (324 B, the FH4/FH5 layout) is the *assumed* FH6 layout, not confirmed; unknown sizes
+  ≥ 324 B fall back to it. Add new layouts to `FORMATS`.
+- **Wire format:** JSON keys are **camelCase**. Raw Forza fields keep Forza names; unit conversions go in `derived`.
+  Non-finite floats are sanitised (`allow_nan=False`). **If you change a field, update
+  `web/src/types/telemetry.ts` in the same change.**
+- **WebSocket:** `server/hub.py` sends only the newest packet, rate-limited (`ws_max_rate_hz`). Messages: `hello`,
+  `telemetry`, `status`, `pong`. Slow clients are dropped, never queued.
+- **Security (keep these):** no CORS headers on `/api/*`; the static handler rejects path traversal; responses never
+  echo local filesystem paths; static files get explicit Content-Types (Windows' MIME DB lacks WebP/AVIF).
+- **Config** is a validated dataclass persisted atomically to `%APPDATA%\ForzaInfotainment\config.json`; logs go to
+  `...\logs\`. Bind or port failures are surfaced in the UI, never as crashes.
+- Tests live in `tests/`. Backend tests use real sockets on free ports, plus `tools/simulate_forza.build_packet`.
+
+## Web app (`web/`)
+
+### Structure (follow it, do not invent new top-level folders)
+
+```
+src/app/          root, providers (QueryClient, Tooltip, Toaster, theme sync), ErrorBoundary
+src/api/          plain async functions only (fetch wrapper in http.ts). No React here.
+src/hooks/queries TanStack Query hooks: one hook per file, keys from queryKeys.ts, re-exported in index.ts
+src/hooks/        generic hooks (useClock, useWakeLock, useFullscreen)
+src/stores/       Zustand stores
+src/lib/          framework-agnostic logic (telemetry client, map calibration math, formatting) + unit tests
+src/config/       env/endpoints, map image + shipped calibration, radio stations
+src/types/        shared types (telemetry wire format, radio)
+src/components/ui shadcn/ui primitives      src/components/layout  shell, gear rail, dock
+src/features/<x>/ feature code: components/, hooks/, lib/ local to the feature
+```
+
+### Rules
+
+- **Live data lives in Zustand** (`telemetryStore`). `features/telemetry/TelemetryConnection` is the only WebSocket
+  owner; it coalesces packets to **one store update per animation frame**. Subscribe with **narrow selectors**
+  (use `useShallow` for objects). Never put telemetry in React context or component state.
+- **Server state goes through TanStack Query:** API function in `src/api/`, hook in `src/hooks/queries/`, keys from
+  `queryKeys`/`mutationKeys`. UI-side effects such as toasts belong at the call site
+  (see `features/registration/useRegisterCurrentCar.ts`). `src/api/cars.ts` is a **mock**: keep its signature
+  when wiring the real endpoint.
+- **Headless services mount at the app root** (`App.tsx`): `TelemetryConnection` and `RadioEngine`. Screens and menus
+  must never own long-lived resources. This is why the radio keeps playing when menus open.
+- **Screens** are registered in `features/screens/registry.ts` (lazy-loaded) with an id from `screenIds.ts` and a
+  `coverage`: `"map"` (over the map) or `"map-and-details"` (Settings). The gear rail and dock always stay visible.
+  Dock entries are data in `features/menu/menuItems.ts` (`type: "screen"` or `type: "action"`).
+- **Persisted stores** (`settings`, `radio`, `map-calibration`) use `persist` with a `name` (`fi.*`), a `version`,
+  and `partialize`. Never persist functions or play state. Bump `version` (and migrate) when the shape changes.
+- **UI components:** add primitives with `npx shadcn@latest add <name>`, which generates into `src/components/ui`.
+  Class merging uses the `cn` package (`@/lib/utils`), not clsx/tailwind-merge. Use theme tokens
+  (`bg-panel`, `text-muted-foreground`, `bg-success`, ...) from `index.css`; dark is default, light must keep working.
+  Icons: `lucide-react`. Toasts: `sonner` (`toast.*`); give repeatable error toasts an `id` to dedupe.
+- **TypeScript constraints:** `erasableSyntaxOnly` is on, so no enums, namespaces, or constructor parameter
+  properties. Use the `@/` import alias. Keep component files exporting components only (react-refresh lint);
+  shadcn files are exempt.
+- Touch-first kiosk UI: large hit targets (≥ 44 px), no text selection except inputs, no hover-only affordances.
+- Dates and durations: `dayjs` (see `lib/format.ts`). Units: respect `settingsStore.speedUnit` / `tempUnit`.
+
+### Map and calibration (important)
+
+- `src/config/map.ts` holds `MAP_CONFIG` (active image) and `DEFAULT_CALIBRATION` (shipped for that map), plus the
+  `PLACEHOLDER_*` pair. Calibrations are keyed by **map `id`**: give a new image a new id.
+- Coordinates: Forza world **X/Z (metres)** → image **pixels** (x right, y down) via `lib/map/calibration.ts`
+  (least-squares similarity for 2+ points, affine for 3+). Leaflet uses `CRS.Simple`; convert only through
+  `features/map/lib/coords.ts` (`lat = -y`, `lng = x`).
+- Re-encoding the map is fine **only at the same pixel size**; otherwise the calibration breaks.
+- Ship calibrations by exporting from the in-app panel and pasting into `DEFAULT_CALIBRATION`. Keep the math pure
+  and covered by `calibration.test.ts`.
+
+### Radio
+
+Stations are data in `src/config/radioStations.ts` (`kind: "stream"` → `<audio>`, `kind: "embed"` → hidden iframe).
+The current URLs are **placeholders**. UI talks only to `radioStore`; only `RadioEngine` touches media elements.
+
+## Repository hygiene
+
+- **Never commit** `.venv/`, `node_modules/`, `web/dist/`, PyInstaller `build/`, `dist/`, `*.spec`, `.env*`
+  (except `web/.env.example`), logs, or personal settings (`.claude/settings.local.json`).
+- **Map images:** only files explicitly whitelisted in `.gitignore` are tracked (`autumn.webp`, `placeholder.svg`).
+  Keep published maps well under 50 MB (GitHub's warning threshold). Large originals stay local and **outside**
+  `web/public/`, because Vite copies everything in `public/` into every build and the `.exe`.
+- Line endings are normalised by `.gitattributes` (LF; `.bat`/`.ps1` CRLF).
+- Never put personal data (names, emails, local paths) in code, docs, or requests to external services.
+- Versions are kept in sync in three places: `pyproject.toml`, `forza_infotainment/__init__.py`, `web/package.json`.
+- License: MIT for code. The map artwork is not covered (see README).
+
+## Working style for contributors
+
+- Prefer extending existing modules and patterns over adding new libraries. If a library is truly needed, say why.
+- Keep modules small and single-purpose. Put pure logic in `lib/` with tests; keep components presentational where
+  practical.
+- Document user-facing behaviour in `README.md` (host) or `web/README.md` (web) in the same change.
+- When unsure about FH6 specifics (menu names, packet layout), say so in docs and code comments rather than
+  presenting assumptions as fact.

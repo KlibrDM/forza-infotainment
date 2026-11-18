@@ -1,0 +1,54 @@
+import { useEffect } from "react";
+
+import { resolveWsUrl } from "@/config/env";
+import { TelemetryClient } from "@/lib/telemetry/telemetryClient";
+import { useSettingsStore } from "@/stores/settingsStore";
+import { useTelemetryStore } from "@/stores/telemetryStore";
+import type { TelemetryPacket } from "@/types/telemetry";
+
+/**
+ * Owns the WebSocket to the Python app and feeds the telemetry store.
+ * Packets arrive at up to 60 Hz; they are coalesced to one store update per
+ * animation frame so React never renders faster than the display.
+ */
+export function TelemetryConnection() {
+  const wsUrlOverride = useSettingsStore((s) => s.wsUrlOverride);
+
+  useEffect(() => {
+    const store = useTelemetryStore.getState();
+    let pending: { packet: TelemetryPacket; seq: number } | null = null;
+    let frame = 0;
+
+    const flush = () => {
+      frame = 0;
+      if (pending) {
+        store.ingestPacket(pending.packet, pending.seq);
+        pending = null;
+      }
+    };
+
+    const client = new TelemetryClient(resolveWsUrl(wsUrlOverride), {
+      onStateChange: store.setConnection,
+      onMessage: (message) => {
+        switch (message.type) {
+          case "hello":
+          case "status":
+            store.setStatus(message.status);
+            break;
+          case "telemetry":
+            pending = { packet: message.data, seq: message.seq };
+            if (!frame) frame = requestAnimationFrame(flush);
+            break;
+        }
+      },
+    });
+    client.start();
+
+    return () => {
+      cancelAnimationFrame(frame);
+      client.stop();
+    };
+  }, [wsUrlOverride]);
+
+  return null;
+}
