@@ -18,7 +18,9 @@ export default defineConfig(({ mode }) => {
     server: {
       host: true,
       proxy: {
-        "/ws": { target: backend, ws: true, changeOrigin: true },
+        // The Python app rejects cross-origin WebSocket handshakes. `changeOrigin`
+        // rewrites Host to the backend, so rewrite Origin to match (dev only).
+        "/ws": { target: backend, ws: true, changeOrigin: true, headers: { origin: new URL(backend).origin } },
         "/api": { target: backend, changeOrigin: true },
       },
     },

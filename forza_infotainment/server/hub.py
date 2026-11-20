@@ -21,8 +21,9 @@ import asyncio
 import json
 import logging
 from typing import Any, Callable
+from urllib.parse import urlsplit
 
-from aiohttp import WSMsgType, web
+from aiohttp import WSMsgType, hdrs, web
 
 from forza_infotainment import __version__
 
@@ -33,6 +34,32 @@ SEND_TIMEOUT_S = 2.0
 
 def _dumps(obj: Any) -> str:
     return json.dumps(obj, separators=(",", ":"), allow_nan=False)
+
+
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
+def _authority(scheme: str, host: str, port: int | None) -> str:
+    host = host.lower()
+    if ":" in host:  # IPv6 literal
+        host = f"[{host}]"
+    return host if port is None or port == _DEFAULT_PORTS.get(scheme) else f"{host}:{port}"
+
+
+def origin_matches_host(origin: str, host: str) -> bool:
+    """True if a browser ``Origin`` header names the same host:port as the ``Host`` header.
+
+    The dashboard is always served from this server, so its page origin equals the
+    host it connects to. Non-browser clients send no ``Origin`` and are not checked here.
+    """
+    try:
+        o = urlsplit(origin)
+        h = urlsplit(f"{o.scheme}://{host}")
+        if o.scheme not in _DEFAULT_PORTS or not o.hostname or not h.hostname:
+            return False
+        return _authority(o.scheme, o.hostname, o.port) == _authority(o.scheme, h.hostname, h.port)
+    except ValueError:
+        return False
 
 
 class TelemetryHub:
@@ -107,6 +134,12 @@ class TelemetryHub:
 
     # --------------------------------------------------------------- handler
     async def handle(self, request: web.Request) -> web.WebSocketResponse:
+        origin = request.headers.get(hdrs.ORIGIN)
+        if origin is not None and not origin_matches_host(origin, request.host):
+            # Browsers don't apply CORS to WebSockets, so without this any web page the
+            # user opens could read the telemetry stream (cross-site WebSocket hijacking).
+            log.warning("Rejected WebSocket from %s: cross-origin %r", request.remote or "?", origin)
+            raise web.HTTPForbidden(text="Cross-origin WebSocket connections are not allowed")
         ws = web.WebSocketResponse(heartbeat=20.0, max_msg_size=64 * 1024)
         await ws.prepare(request)
         peer = request.remote or "?"

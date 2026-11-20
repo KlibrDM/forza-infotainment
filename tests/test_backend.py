@@ -117,3 +117,21 @@ def test_udp_port_in_use_reports_error(backend: Backend):
         assert not snap.udp_running and snap.udp_error
     finally:
         blocker.close()
+
+
+def test_websocket_rejects_cross_origin(backend: Backend):
+    port = backend.config.http_port
+    url = f"ws://127.0.0.1:{port}/ws"
+
+    async def go():
+        async with aiohttp.ClientSession() as s:
+            # Same origin as the served dashboard: accepted.
+            async with s.ws_connect(url, origin=f"http://127.0.0.1:{port}") as ws:
+                assert json.loads((await ws.receive(timeout=5)).data)["type"] == "hello"
+            # Any other page (or port) must not be able to read the stream.
+            for origin in ("http://evil.example", f"http://127.0.0.1:{port + 1}", "null"):
+                with pytest.raises(aiohttp.WSServerHandshakeError) as exc:
+                    await s.ws_connect(url, origin=origin)
+                assert exc.value.status == 403
+
+    run(go())

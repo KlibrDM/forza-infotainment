@@ -17,6 +17,27 @@ log = logging.getLogger(__name__)
 PACKET_FORMATS = ("auto", "fh_dash", "fm7_dash", "fm2023_dash", "sled")
 
 
+def _coerce(value: Any, expected: type) -> Any:
+    """Convert a JSON value to a config field's type, or raise ValueError.
+
+    The config file is user-editable, so be strict: ``bool("false")`` is True and
+    ``int(True)`` is 1, which would silently turn typos into surprising settings.
+    """
+    if expected is bool:
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, str) and value.strip().lower() in ("true", "false"):
+            return value.strip().lower() == "true"
+        raise ValueError(f"expected a boolean, got {value!r}")
+    if isinstance(value, bool):
+        raise ValueError(f"expected {expected.__name__}, got a boolean")
+    if expected is int:
+        if isinstance(value, float) and not value.is_integer():
+            raise ValueError(f"expected an integer, got {value!r}")
+        return int(value)
+    return expected(value)
+
+
 @dataclass
 class AppConfig:
     # UDP listener (Forza "Data Out" target)
@@ -63,9 +84,8 @@ class AppConfig:
             if key not in known:
                 log.warning("Ignoring unknown config key %r", key)
                 continue
-            expected = type(getattr(defaults, key))
             try:
-                kwargs[key] = expected(value) if expected is not bool else bool(value)
+                kwargs[key] = _coerce(value, type(getattr(defaults, key)))
             except (TypeError, ValueError):
                 log.warning("Invalid value for %r: %r - using default", key, value)
         cfg = cls(**kwargs)

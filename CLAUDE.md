@@ -63,7 +63,8 @@ CI (`.github/workflows/ci.yml`) runs the same checks on every push/PR.
   `web/src/types/telemetry.ts` in the same change.**
 - **WebSocket:** `server/hub.py` sends only the newest packet, rate-limited (`ws_max_rate_hz`). Messages: `hello`,
   `telemetry`, `status`, `pong`. Slow clients are dropped, never queued.
-- **Security (keep these):** no CORS headers on `/api/*`; the static handler rejects path traversal; responses never
+- **Security (keep these):** no CORS headers on `/api/*`; `/ws` rejects browser handshakes whose `Origin`
+  doesn't match `Host` (the Vite proxy rewrites `Origin` in dev); the static handler rejects path traversal; responses never
   echo local filesystem paths; static files get explicit Content-Types (Windows' MIME DB lacks WebP/AVIF).
 - **Config** is a validated dataclass persisted atomically to `%APPDATA%\ForzaInfotainment\config.json`; logs go to
   `...\logs\`. Bind or port failures are surfaced in the UI, never as crashes.

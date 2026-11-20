@@ -109,6 +109,11 @@ ws.onmessage = (e) => {
 When developing with `npm run dev` (Vite on port 5173), Vite proxies `/ws` and `/api` to the Python app on
 port 8080, so the same same-origin URLs work in development.
 
+The WebSocket only accepts browser connections whose page origin matches the server it connects to
+(the served dashboard, or the Vite dev proxy). This stops other web pages from reading the telemetry
+stream. Non-browser clients send no `Origin` header and are not affected. Anyone on the LAN can still
+open the dashboard itself; that is by design.
+
 ### Messages (server → client, JSON)
 
 | type        | payload                                                                        |
