@@ -30,6 +30,26 @@ jobs:
         with:
           fetch-depth: 1
 
+      # Same toolchain as ci.yml, so Claude can run the checks from CLAUDE.md's
+      # "Definition of done". PySide6 (Qt UI) is skipped like in CI: the tests
+      # cover the backend only, and the runner has no display.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Install Python test dependencies
+        run: python -m pip install "aiohttp>=3.9,<4" pytest
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install web dependencies
+        run: npm ci
+        working-directory: web
+
       - name: Run Claude Code
         id: claude
         uses: anthropics/claude-code-action@v1
@@ -43,8 +63,17 @@ jobs:
           # Optional: Give a custom prompt to Claude. If this is not specified, Claude will perform the instructions specified in the comment that tagged it.
           # prompt: 'Update the pull request description to include a summary of changes.'
 
-          # Optional: Add claude_args to customize behavior and configuration
+          # Let Claude run the project's checks (CLAUDE.md "Definition of done").
+          # Kept to specific commands on purpose: this repo is public, and the
+          # job has the OAuth token in its environment.
           # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
           # or https://code.claude.com/docs/en/cli-reference for available options
-          # claude_args: '--allowed-tools Bash(gh pr *)'
+          claude_args: >-
+            --allowed-tools
+            "Bash(python -m pytest)"
+            "Bash(python -m pytest *)"
+            "Bash(npm --prefix web run lint)"
+            "Bash(npm --prefix web test)"
+            "Bash(npm --prefix web test *)"
+            "Bash(npm --prefix web run build)"
 
