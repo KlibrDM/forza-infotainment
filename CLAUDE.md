@@ -46,6 +46,12 @@ Before calling a change finished, run what applies, and report failures honestly
 
 CI (`.github/workflows/ci.yml`) runs the same checks on every push/PR.
 
+**GitHub Action (`@claude`):** `.github/workflows/claude.yml` runs Claude on issues and comments that mention
+`@claude`. Its Linux runner has the Python test dependencies (no PySide6) and `web/node_modules`, and only these
+command forms are allowed: `python -m pytest ...`, `npm --prefix web run lint`, `npm --prefix web test`,
+`npm --prefix web run build`. Use them exactly (no `cd web && ...`), and skip step 3 (no browser there): say so
+in the PR instead.
+
 ## Python host app (`forza_infotainment/`)
 
 - **Threading model:** `backend.py` runs one asyncio loop on a background thread. All socket and server work
