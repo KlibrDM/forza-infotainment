@@ -1,3 +1,4 @@
+import { parseServerMessage } from "@/lib/telemetry/parseServerMessage";
 import type { ServerMessage } from "@/types/telemetry";
 
 type Handlers = {
@@ -67,12 +68,9 @@ export class TelemetryClient {
 
     socket.onmessage = (event) => {
       if (typeof event.data !== "string") return;
-      try {
-        const message = JSON.parse(event.data) as ServerMessage;
-        if (message && typeof message.type === "string") this.handlers.onMessage(message);
-      } catch {
-        // Ignore malformed frames - never let one bad packet kill the stream.
-      }
+      // Ignore malformed frames - never let one bad packet kill the stream.
+      const message = parseServerMessage(event.data);
+      if (message) this.handlers.onMessage(message);
     };
 
     socket.onclose = () => {
