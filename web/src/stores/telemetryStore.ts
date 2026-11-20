@@ -1,0 +1,64 @@
+import { create } from "zustand";
+
+import type { WorldPoint } from "@/lib/map/calibration";
+import type { ConnectionState, ServerStatus, TelemetryPacket } from "@/types/telemetry";
+
+/** Packets older than this are considered stale (game paused / closed). */
+export const STALE_AFTER_MS = 2_000;
+const TRAIL_MAX_POINTS = 1_500;
+const TRAIL_MIN_STEP_M = 3;
+
+type TelemetryState = {
+  connection: ConnectionState;
+  packet: TelemetryPacket | null;
+  status: ServerStatus | null;
+  seq: number;
+  lastPacketAt: number | null;
+  /** Recent driven path in world coordinates (for the map breadcrumb). */
+  trail: WorldPoint[];
+
+  setConnection: (state: ConnectionState) => void;
+  setStatus: (status: ServerStatus) => void;
+  ingestPacket: (packet: TelemetryPacket, seq: number) => void;
+  clearTrail: () => void;
+};
+
+/**
+ * Live telemetry. Updated at most once per animation frame by
+ * `TelemetryConnection`, so subscribe with narrow selectors.
+ */
+export const useTelemetryStore = create<TelemetryState>()((set, get) => ({
+  connection: "connecting",
+  packet: null,
+  status: null,
+  seq: 0,
+  lastPacketAt: null,
+  trail: [],
+
+  setConnection: (connection) => set({ connection }),
+  setStatus: (status) => set({ status }),
+
+  ingestPacket: (packet, seq) => {
+    const update: Partial<TelemetryState> = { packet, seq, lastPacketAt: Date.now() };
+
+    if (packet.positionX !== undefined && packet.positionZ !== undefined && packet.isRaceOn) {
+      const trail = get().trail;
+      const last = trail[trail.length - 1];
+      const point = { x: packet.positionX, z: packet.positionZ };
+      if (!last || Math.hypot(point.x - last.x, point.z - last.z) >= TRAIL_MIN_STEP_M) {
+        // Large jumps mean a teleport / fast travel - start a fresh trail.
+        const jumped = last && Math.hypot(point.x - last.x, point.z - last.z) > 500;
+        const base = jumped ? [] : trail;
+        update.trail = base.length >= TRAIL_MAX_POINTS ? [...base.slice(1), point] : [...base, point];
+      }
+    }
+    set(update);
+  },
+
+  clearTrail: () => set({ trail: [] }),
+}));
+
+// ----------------------------------------------------------------- selectors
+export const selectPacket = (s: TelemetryState) => s.packet;
+export const selectConnection = (s: TelemetryState) => s.connection;
+export const selectHasPacket = (s: TelemetryState) => s.packet !== null;

@@ -1,0 +1,29 @@
+import dayjs from "dayjs";
+import duration from "dayjs/plugin/duration";
+
+import type { SpeedUnit, TempUnit } from "@/stores/settingsStore";
+
+dayjs.extend(duration);
+
+/** Lap / race time: m:ss.SSS (or h:mm:ss for long sessions). */
+export function formatLapTime(seconds: number | undefined): string {
+  if (seconds === undefined || !Number.isFinite(seconds) || seconds <= 0) return "--:--.---";
+  const d = dayjs.duration(seconds * 1000);
+  return seconds >= 3600 ? d.format("H:mm:ss") : d.format("m:ss.SSS");
+}
+
+export const speedFromKmh = (kmh: number, unit: SpeedUnit) => (unit === "mph" ? kmh / 1.609344 : kmh);
+export const speedLabel = (unit: SpeedUnit) => (unit === "mph" ? "mph" : "km/h");
+
+export const tempFromC = (c: number, unit: TempUnit) => (unit === "f" ? c * 1.8 + 32 : c);
+export const tempLabel = (unit: TempUnit) => (unit === "f" ? "°F" : "°C");
+
+export function formatDistance(metres: number | undefined, unit: SpeedUnit): string {
+  if (!metres || metres < 0) return unit === "mph" ? "0.0 mi" : "0.0 km";
+  return unit === "mph" ? `${(metres / 1609.344).toFixed(1)} mi` : `${(metres / 1000).toFixed(1)} km`;
+}
+
+export const formatInt = (n: number | undefined) =>
+  n === undefined || !Number.isFinite(n) ? "--" : Math.round(n).toLocaleString();
+
+export const clamp01 = (n: number | undefined) => Math.min(1, Math.max(0, n ?? 0));

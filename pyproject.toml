@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "forza-infotainment"
+version = "1.0.0"
+description = "External infotainment dashboard host for Forza Horizon 6 Data Out telemetry"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = [
+    "aiohttp>=3.9,<4",
+    "PySide6-Essentials>=6.6",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pyinstaller>=6"]
+
+[project.scripts]
+forza-infotainment-cli = "forza_infotainment.app:main"
+
+[project.gui-scripts]
+forza-infotainment = "forza_infotainment.app:main"
+
+[tool.setuptools.packages.find]
+include = ["forza_infotainment*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
