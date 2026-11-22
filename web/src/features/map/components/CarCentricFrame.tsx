@@ -13,9 +13,9 @@ const PERSPECTIVE_PER_HEIGHT = 1.25;
 /**
  * Side of the square map box, as a multiple of the viewport height. Under a 45° tilt the top of the screen sees
  * roughly 2P (= 2.5 × height) of map ahead of the car, and the box is rotated around the car, so it must reach
- * that far in every direction. 5.5 leaves a margin. A smaller box shows up as a hard square edge inside the map.
+ * that far in every direction. 6 leaves a margin. A smaller box shows up as a hard square edge inside the map.
  */
-const BOX_PER_HEIGHT = 5.5;
+const BOX_PER_HEIGHT = 6;
 
 type Props = {
   /** Car-centric view: heading-up, car near the bottom, map tilted. */
