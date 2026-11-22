@@ -1,6 +1,6 @@
 import type L from "leaflet";
 import { Crosshair, ImageOff } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { MAP_CONFIG } from "@/config/map";
@@ -23,23 +23,18 @@ export function MapPanel() {
   const viewMode = useSettingsStore((s) => s.mapViewMode);
   // Calibration needs the plain north-up map.
   const carView = viewMode === "car" && !calibrating;
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  // Leaflet only listens to window resizes; keep it in sync with layout changes too.
+  // Leaflet caches its container size and only re-reads it on window resizes. Watch the Leaflet container itself:
+  // it changes size with the panel layout and with the car-centric frame (toggle, and its box tracking the panel
+  // height), none of which resize the window. Keep the centre fixed so a followed car stays where it should be.
   useEffect(() => {
-    if (!map || !containerRef.current) return;
-    const observer = new ResizeObserver(() => map.invalidateSize({ pan: false }));
-    observer.observe(containerRef.current);
+    if (!map) return;
+    const observer = new ResizeObserver(() => map.invalidateSize());
+    observer.observe(map.getContainer());
     return () => observer.disconnect();
   }, [map]);
 
-  // The map container changes size when the car-centric frame turns on/off.
-  useEffect(() => {
-    map?.invalidateSize({ pan: false });
-  }, [map, carView]);
-
   return (
-    <div ref={containerRef} className="relative h-full w-full bg-map-bg">
+    <div className="relative h-full w-full bg-map-bg">
       <CarCentricFrame active={carView} projection={projection}>
         <LiveMap
           projection={projection}
