@@ -5,6 +5,7 @@ import { useShallow } from "zustand/react/shallow";
 
 import type { MapProjection } from "@/features/map/hooks/useMapProjection";
 import { imageToLatLng } from "@/features/map/lib/coords";
+import { unwrapAngle } from "@/features/map/lib/heading";
 import { useTelemetryStore } from "@/stores/telemetryStore";
 
 const ICON_SIZE = 44;
@@ -35,6 +36,9 @@ export function CarMarker({ projection }: { projection: MapProjection }) {
     ),
   );
   const markerRef = useRef<L.Marker>(null);
+  // Continuous (unwrapped) heading: the raw heading jumps 360° when the car faces south, and the CSS rotation
+  // transition would animate that jump as a full spin the other way.
+  const angleRef = useRef(0);
   const map = useMap();
   const [large, setLarge] = useState(() => map.getZoom() >= LARGE_MARKER_MIN_ZOOM);
   useMapEvents({ zoomend: () => setLarge(map.getZoom() >= LARGE_MARKER_MIN_ZOOM) });
@@ -47,7 +51,8 @@ export function CarMarker({ projection }: { projection: MapProjection }) {
 
   useEffect(() => {
     const el = markerRef.current?.getElement()?.querySelector<HTMLElement>(".car-marker");
-    el?.style.setProperty("--heading", `${placement?.heading ?? 0}deg`);
+    if (placement) angleRef.current = unwrapAngle(angleRef.current, placement.heading);
+    el?.style.setProperty("--heading", `${angleRef.current}deg`);
     el?.style.setProperty("--marker-scale", String(large ? LARGE_MARKER_SCALE : 1));
   }, [placement, large]);
 
