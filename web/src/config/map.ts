@@ -71,7 +71,7 @@ export const MAP_CONFIG: MapConfig = {
   height: 8192,
   zoom: {
     north: { min: -1, max: 2, initial: 0.5 },
-    car: { min: 0, max: 2.5, initial: 1.5 },
+    car: { min: 0.5, max: 2.5, initial: 1.5 },
   },
 };
 
