@@ -172,9 +172,9 @@
 }
 
 @layer components {
-  /* Car marker is rotated via a CSS variable to avoid re-creating the icon each frame. */
+  /* Car marker is rotated and scaled via CSS variables to avoid re-creating the icon each frame. */
   .car-marker {
-    transform: rotate(var(--heading, 0deg));
+    transform: rotate(var(--heading, 0deg)) scale(var(--marker-scale, 1));
     transition: transform 80ms linear;
   }
 }

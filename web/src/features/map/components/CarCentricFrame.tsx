@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { MapProjection } from "@/features/map/hooks/useMapProjection";
 import { unwrapAngle } from "@/features/map/lib/heading";
@@ -37,9 +37,11 @@ export function CarCentricFrame({ active, projection, children }: Props) {
   const [height, setHeight] = useState(800);
   const yaw = useTelemetryStore((s) => s.packet?.yaw);
 
-  useEffect(() => {
+  // Measure before the first paint so the box isn't drawn at the fallback height and then jump.
+  useLayoutEffect(() => {
     const outer = outerRef.current;
     if (!outer) return;
+    setHeight(outer.clientHeight || 800);
     const observer = new ResizeObserver(() => setHeight(outer.clientHeight || 800));
     observer.observe(outer);
     return () => observer.disconnect();

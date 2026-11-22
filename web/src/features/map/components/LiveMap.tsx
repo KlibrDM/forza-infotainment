@@ -6,6 +6,7 @@ import { CalibrationLayer } from "@/features/map/components/CalibrationLayer";
 import { CarMarker } from "@/features/map/components/CarMarker";
 import { FollowController } from "@/features/map/components/FollowController";
 import { TrailLayer } from "@/features/map/components/TrailLayer";
+import { ViewZoomController } from "@/features/map/components/ViewZoomController";
 import type { MapProjection } from "@/features/map/hooks/useMapProjection";
 import { IMAGE_BOUNDS, IMAGE_CENTER } from "@/features/map/lib/coords";
 import { cn } from "@/lib/utils";
@@ -31,6 +32,7 @@ export function LiveMap({
   onImageError,
 }: Props) {
   const showTrail = useSettingsStore((s) => s.mapShowTrail);
+  const zoom = MAP_CONFIG.zoom[carView ? "car" : "north"];
 
   return (
     <MapContainer
@@ -39,10 +41,10 @@ export function LiveMap({
       }}
       crs={L.CRS.Simple}
       center={IMAGE_CENTER}
-      zoom={MAP_CONFIG.initialZoom}
+      zoom={zoom.initial}
       maxBounds={IMAGE_BOUNDS.pad(0.25)}
-      minZoom={-2}
-      maxZoom={MAP_CONFIG.maxZoomBeyondNative}
+      minZoom={zoom.min}
+      maxZoom={zoom.max}
       zoomSnap={0.25}
       zoomDelta={0.5}
       wheelPxPerZoomLevel={90}
@@ -59,6 +61,7 @@ export function LiveMap({
       {calibrating && <CalibrationLayer projection={projection} />}
       <CarMarker projection={projection} />
       <FollowController projection={projection} enabled={!calibrating} locked={carView} />
+      <ViewZoomController zoom={zoom} />
     </MapContainer>
   );
 }

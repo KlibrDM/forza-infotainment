@@ -1,13 +1,17 @@
 import L from "leaflet";
-import { useEffect, useMemo, useRef } from "react";
-import { Marker } from "react-leaflet";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Marker, useMap, useMapEvents } from "react-leaflet";
 import { useShallow } from "zustand/react/shallow";
 
 import type { MapProjection } from "@/features/map/hooks/useMapProjection";
 import { imageToLatLng } from "@/features/map/lib/coords";
+import { unwrapAngle } from "@/features/map/lib/heading";
 import { useTelemetryStore } from "@/stores/telemetryStore";
 
 const ICON_SIZE = 44;
+/** From this map zoom up, the marker is drawn slightly bigger so it stays prominent on the enlarged map. */
+const LARGE_MARKER_MIN_ZOOM = 1.5;
+const LARGE_MARKER_SCALE = 1.25;
 
 const carIcon = L.divIcon({
   className: "",
@@ -22,7 +26,7 @@ const carIcon = L.divIcon({
     </div>`,
 });
 
-/** Live car position. Heading is applied through a CSS variable to avoid re-creating the icon. */
+/** Live car position. Heading and size are applied through CSS variables to avoid re-creating the icon. */
 export function CarMarker({ projection }: { projection: MapProjection }) {
   const position = useTelemetryStore(
     useShallow((s) =>
@@ -32,6 +36,12 @@ export function CarMarker({ projection }: { projection: MapProjection }) {
     ),
   );
   const markerRef = useRef<L.Marker>(null);
+  // Continuous (unwrapped) heading: the raw heading jumps 360° when the car faces south, and the CSS rotation
+  // transition would animate that jump as a full spin the other way.
+  const angleRef = useRef(0);
+  const map = useMap();
+  const [large, setLarge] = useState(() => map.getZoom() >= LARGE_MARKER_MIN_ZOOM);
+  useMapEvents({ zoomend: () => setLarge(map.getZoom() >= LARGE_MARKER_MIN_ZOOM) });
 
   const placement = useMemo(() => {
     if (!position) return null;
@@ -41,8 +51,10 @@ export function CarMarker({ projection }: { projection: MapProjection }) {
 
   useEffect(() => {
     const el = markerRef.current?.getElement()?.querySelector<HTMLElement>(".car-marker");
-    el?.style.setProperty("--heading", `${placement?.heading ?? 0}deg`);
-  }, [placement]);
+    if (placement) angleRef.current = unwrapAngle(angleRef.current, placement.heading);
+    el?.style.setProperty("--heading", `${angleRef.current}deg`);
+    el?.style.setProperty("--marker-scale", String(large ? LARGE_MARKER_SCALE : 1));
+  }, [placement, large]);
 
   if (!placement) return null;
   return (
