@@ -5,9 +5,11 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { MAP_CONFIG } from "@/config/map";
 import { CalibrationPanel } from "@/features/map/components/CalibrationPanel";
+import { CarCentricFrame } from "@/features/map/components/CarCentricFrame";
 import { LiveMap } from "@/features/map/components/LiveMap";
 import { MapControls } from "@/features/map/components/MapControls";
 import { useMapProjection } from "@/features/map/hooks/useMapProjection";
+import { useSettingsStore } from "@/stores/settingsStore";
 import { useUiStore } from "@/stores/uiStore";
 
 /** Right column: live map + controls + calibration tools. */
@@ -18,6 +20,9 @@ export function MapPanel() {
   const [map, setMap] = useState<L.Map | null>(null);
   const [imageMissing, setImageMissing] = useState(false);
   const calibrating = mapMode === "calibrate";
+  const viewMode = useSettingsStore((s) => s.mapViewMode);
+  // Calibration needs the plain north-up map.
+  const carView = viewMode === "car" && !calibrating;
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Leaflet only listens to window resizes; keep it in sync with layout changes too.
@@ -28,14 +33,22 @@ export function MapPanel() {
     return () => observer.disconnect();
   }, [map]);
 
+  // The map container changes size when the car-centric frame turns on/off.
+  useEffect(() => {
+    map?.invalidateSize({ pan: false });
+  }, [map, carView]);
+
   return (
     <div ref={containerRef} className="relative h-full w-full bg-map-bg">
-      <LiveMap
-        projection={projection}
-        calibrating={calibrating}
-        onReady={setMap}
-        onImageError={() => setImageMissing(true)}
-      />
+      <CarCentricFrame active={carView} projection={projection}>
+        <LiveMap
+          projection={projection}
+          calibrating={calibrating}
+          carView={carView}
+          onReady={setMap}
+          onImageError={() => setImageMissing(true)}
+        />
+      </CarCentricFrame>
       <MapControls map={map} />
 
       {imageMissing && (

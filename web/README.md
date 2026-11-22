@@ -42,6 +42,12 @@ at build time; users can also override it at runtime in Settings → Connection.
 
 Screens open over the map. **Settings** opens over the map and the details panel. The gear rail and dock stay visible.
 
+**Map views** (top-right buttons on the map): the default north-up map, or a **car view** (navigation icon) where the
+map rotates around the car so it always points up, the car sits near the bottom of the map, and the map is tilted in
+perspective like a GPS. Car view always follows the car and disables dragging; use the compass button to go back. The
+choice is remembered, and calibration always uses the north-up view. Implemented in
+`features/map/components/CarCentricFrame.tsx` (CSS transforms; tilt/anchor constants at the top of the file).
+
 ## Project structure
 
 ```

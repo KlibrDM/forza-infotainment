@@ -14,6 +14,7 @@ import { useSettingsStore } from "@/stores/settingsStore";
 type Props = {
   projection: MapProjection;
   calibrating: boolean;
+  carView: boolean;
   onReady: (map: L.Map) => void;
   onImageError: () => void;
 };
@@ -25,6 +26,7 @@ type Props = {
 export function LiveMap({
   projection,
   calibrating,
+  carView,
   onReady,
   onImageError,
 }: Props) {
@@ -56,7 +58,7 @@ export function LiveMap({
       {showTrail && <TrailLayer projection={projection} />}
       {calibrating && <CalibrationLayer projection={projection} />}
       <CarMarker projection={projection} />
-      <FollowController projection={projection} enabled={!calibrating} />
+      <FollowController projection={projection} enabled={!calibrating} locked={carView} />
     </MapContainer>
   );
 }
