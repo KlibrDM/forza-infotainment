@@ -1,5 +1,5 @@
 import type L from "leaflet";
-import { Crosshair, LocateFixed, Minus, Plus, Route } from "lucide-react";
+import { Compass, Crosshair, LocateFixed, Navigation, Minus, Plus, Route } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -43,11 +43,13 @@ function ControlButton({
 /** Floating map buttons (top-right). */
 export function MapControls({ map }: { map: L.Map | null }) {
   const follow = useSettingsStore((s) => s.mapFollowCar);
+  const viewMode = useSettingsStore((s) => s.mapViewMode);
   const trail = useSettingsStore((s) => s.mapShowTrail);
   const setSetting = useSettingsStore((s) => s.set);
   const mapMode = useUiStore((s) => s.mapMode);
   const setMapMode = useUiStore((s) => s.setMapMode);
   const calibrating = mapMode === "calibrate";
+  const carView = viewMode === "car";
 
   return (
     <div
@@ -57,6 +59,18 @@ export function MapControls({ map }: { map: L.Map | null }) {
       )}
     >
       {!calibrating && (
+        <ControlButton
+          label={carView ? "Switch to north-up map" : "Switch to car view"}
+          active={carView}
+          onClick={() => {
+            setSetting("mapViewMode", carView ? "north" : "car");
+            if (!carView) setSetting("mapFollowCar", true);
+          }}
+        >
+          {carView ? <Compass /> : <Navigation />}
+        </ControlButton>
+      )}
+      {!calibrating && !carView && (
         <ControlButton label={follow ? "Following car" : "Follow car"} active={follow} onClick={() => setSetting("mapFollowCar", !follow)}>
           <LocateFixed />
         </ControlButton>
