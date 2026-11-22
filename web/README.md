@@ -93,7 +93,8 @@ animation frame. Components subscribe with narrow selectors. Message types: `hel
 
 1. Put the image in `public/maps/` (jpg/png/webp).
 2. In `src/config/map.ts` set `imageUrl`, `width`, `height` (the image's pixel size), a new `id`, and optionally
-   `initialZoom` (start zoom; 0 = 1:1 pixels).
+   `zoom`: `min`, `max` and `initial` zoom for each view (`north` and `car`; 0 = 1:1 pixels, each +1 doubles the
+   size). The map jumps to a view's `initial` zoom when the app starts and whenever you switch to that view.
 3. Open the app, tap the **crosshair** button on the map (or Settings → Map → Calibrate):
    - drive to a recognisable spot → **Capture car position** → tap the same spot on the map
    - repeat for 4+ points spread across the map; drag pins to fine-tune

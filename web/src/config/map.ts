@@ -1,4 +1,13 @@
 import type { CalibrationData } from "@/lib/map/calibration";
+import type { MapViewMode } from "@/stores/settingsStore";
+
+/** Leaflet zoom levels: 0 = 1:1 image pixels, each +1 doubles the size, negative = zoomed out. Multiples of 0.25. */
+export type ViewZoom = {
+  min: number;
+  max: number;
+  /** Applied when the app starts and whenever the map switches to this view. */
+  initial: number;
+};
 
 export type MapConfig = {
   /** Change the id whenever you swap the image - calibrations are stored per map id. */
@@ -9,10 +18,8 @@ export type MapConfig = {
   /** Intrinsic pixel size of the image. Calibration points use these pixel coordinates. */
   width: number;
   height: number;
-  /** Extra zoom levels beyond 1:1 pixels (each level doubles the size). */
-  maxZoomBeyondNative: number;
-  /** Zoom when the app starts (0 = 1:1 pixels, negative = zoomed out). Multiples of 0.25. */
-  initialZoom: number;
+  /** Zoom limits per view mode (north-up and car-centric). Calibration uses the north-up limits. */
+  zoom: Record<MapViewMode, ViewZoom>;
 };
 
 /**
@@ -33,8 +40,10 @@ export const PLACEHOLDER_MAP_CONFIG: MapConfig = {
   imageUrl: "/maps/placeholder.svg",
   width: 4096,
   height: 4096,
-  maxZoomBeyondNative: 2,
-  initialZoom: 0.5,
+  zoom: {
+    north: { min: -1, max: 2, initial: 0.5 },
+    car: { min: 0, max: 2.5, initial: 1.5 },
+  },
 };
 
 export const PLACEHOLDER_CALIBRATION: CalibrationData = {
@@ -60,8 +69,10 @@ export const MAP_CONFIG: MapConfig = {
   imageUrl: "/maps/autumn.webp",
   width: 8192,
   height: 8192,
-  maxZoomBeyondNative: 2,
-  initialZoom: 0.5,
+  zoom: {
+    north: { min: -1, max: 2, initial: 0.5 },
+    car: { min: 0, max: 2.5, initial: 1.5 },
+  },
 };
 
 /** Calibration shipped for the active map (exported from the in-app calibration panel). */
