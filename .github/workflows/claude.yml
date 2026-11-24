@@ -5,18 +5,27 @@ on:
     types: [created]
   pull_request_review_comment:
     types: [created]
+  # "assigned" is left out on purpose: assigning someone else's issue would run
+  # Claude on text the repo owner didn't write.
   issues:
-    types: [opened, assigned]
+    types: [opened]
   pull_request_review:
     types: [submitted]
 
 jobs:
   claude:
+    # Only the repository owner can invoke Claude (the repo is public). Compares the
+    # numeric account id, which, unlike a username, can't be renamed or re-registered.
+    # Bots such as Copilot's reviewer never match, even if they write "@claude".
     if: |
-      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
-      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
-      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
-      (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+      github.event.sender.type == 'User' &&
+      format('{0}', github.event.sender.id) == github.repository_owner_id &&
+      (
+        (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+        (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+        (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
+        (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+      )
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -63,12 +72,17 @@ jobs:
           # Optional: Give a custom prompt to Claude. If this is not specified, Claude will perform the instructions specified in the comment that tagged it.
           # prompt: 'Update the pull request description to include a summary of changes.'
 
+          # Never set show_full_output or display_report to true: run logs are public,
+          # and those print tool output (which could include secrets) into them.
+
           # Let Claude run the project's checks (CLAUDE.md "Definition of done").
           # Kept to specific commands on purpose: this repo is public, and the
           # job has the OAuth token in its environment.
           # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
           # or https://code.claude.com/docs/en/cli-reference for available options
+          # `--model opus` always selects the latest Opus model.
           claude_args: >-
+            --model opus
             --allowed-tools
             "Bash(python -m pytest)"
             "Bash(python -m pytest *)"
