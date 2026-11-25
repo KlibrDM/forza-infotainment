@@ -35,8 +35,9 @@ at build time; users can also override it at runtime in Settings → Connection.
 │ P  │   Vehicle    │                             │
 │ R  │   details    │   Map  (screens open here)  │
 │ N  │              │                             │
-│ D  ├──────────────┴─────────────────────────────┤
-│    │   Dock: menu items            Mini player  │
+│ D  │ Mini player  │                             │
+│    ├──────────────┴─────────────────────────────┤
+│    │   Dock: menu items           − Volume +    │
 └────┴────────────────────────────────────────────┘
 ```
 
@@ -44,7 +45,11 @@ Screens open over the map. **Settings** opens over the map and the details panel
 
 **Vehicle details panel:** clock and link status, speed / gear / RPM, the car's class and PI, and a top-down car whose
 front wheels turn with the steering input (`features/vehicle/lib/steering.ts`; Forza only reports the input, so the
-drawn lock of ±30° is a display choice, not the real wheel angle).
+drawn lock of ±30° is a display choice, not the real wheel angle). The radio **mini player** (station, status, previous /
+play-pause / next; tap the station to open the Media screen) is pinned to the bottom of the panel.
+
+**Dock volume:** the right end of the dock has the radio volume: **volume down** and **volume up** buttons (5% per
+press, `features/radio/lib/volume.ts`) and a slider you can drag. Changing the volume unmutes.
 
 **Live stats** (dock, pulse icon) shows the detailed telemetry grouped by category: **Inputs** (throttle, brake,
 clutch, handbrake, steering), **Engine** (RPM, power, torque, boost, fuel), **Tyres** (temperature, slip ratio/angle,
@@ -89,7 +94,7 @@ src/
     vehicle/           details panel and its widgets (speed, car identity, steering car diagram)
     stats/             Live stats screen (grouped telemetry statistics)
     map/               Leaflet map, car marker, trail, follow, calibration UI
-    radio/             RadioEngine (headless audio), MiniPlayer, RadioScreen
+    radio/             RadioEngine (headless audio), MiniPlayer, DockVolume, RadioScreen
     screens/           screen registry, overlay host, placeholder screens
     settings/          Settings screen and sections
     menu/              dock menu definitions
@@ -130,7 +135,7 @@ needs internet access for the radio.
 - **Media screen:** with no country chosen yet it opens on the **country list** (searchable). Pick a country to see
   its **top 20 stations by votes**; **‹ Countries** goes back to the list. The country and the selected station are
   remembered (`fi.radio` in localStorage), so the next visit opens straight on that country's stations and the
-  station can be played again right away, even from the dock's mini player.
+  station can be played again right away, even from the mini player in the vehicle panel.
 - **Playback** uses the station's `url_resolved` stream URL from the API in an `<audio>` element. Previous/next step
   through the list the station was picked from. Some streams (HLS on some browsers, or `http://` streams when the
   app itself is served over `https://`) may not play; the player then shows an error toast.

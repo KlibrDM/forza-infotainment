@@ -2,7 +2,7 @@ import { Loader2 } from "lucide-react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DOCK_ITEMS, type MenuItem } from "@/features/menu/menuItems";
-import { MiniPlayer } from "@/features/radio/MiniPlayer";
+import { DockVolume } from "@/features/radio/DockVolume";
 import { useRegisterCurrentCar } from "@/features/registration/useRegisterCurrentCar";
 import { cn } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -44,7 +44,7 @@ function DockButton({
   );
 }
 
-/** Bottom menu bar: app shortcuts in the middle, media player on the right. */
+/** Bottom menu bar: app shortcuts in the middle, radio volume on the right. */
 export function Dock() {
   const activeScreen = useUiStore((s) => s.activeScreen);
   const toggleScreen = useUiStore((s) => s.toggleScreen);
@@ -83,7 +83,7 @@ export function Dock() {
           />
         ))}
       </nav>
-      <MiniPlayer />
+      <DockVolume />
     </footer>
   );
 }

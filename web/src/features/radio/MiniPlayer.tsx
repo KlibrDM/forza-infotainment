@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { selectCurrentStation, useRadioStore } from "@/stores/radioStore";
 import { useUiStore } from "@/stores/uiStore";
 
-/** Compact now-playing widget in the dock. Tap the station to open the Media screen. */
+/** Compact now-playing widget at the bottom of the vehicle panel. Tap the station to open the Media screen. */
 export function MiniPlayer() {
   const station = useRadioStore(selectCurrentStation);
   const status = useRadioStore((s) => s.status);
@@ -13,7 +13,7 @@ export function MiniPlayer() {
   const toggleScreen = useUiStore((s) => s.toggleScreen);
 
   return (
-    <div className="flex w-[300px] shrink-0 items-center gap-2 rounded-2xl bg-muted/50 py-1.5 pr-1.5 pl-2">
+    <div className="flex w-full min-w-0 items-center gap-2 rounded-2xl bg-muted/50 py-1.5 pr-1.5 pl-2">
       <button
         type="button"
         onClick={() => toggleScreen("media")}
