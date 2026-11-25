@@ -21,7 +21,7 @@ export function RadioScreen() {
   };
 
   return (
-    <div className="flex h-full flex-col gap-6 lg:flex-row">
+    <div className="flex h-full flex-col gap-6 lg:flex-row -mr-5">
       <NowPlaying />
       <section className="flex min-h-0 min-w-0 flex-1 flex-col">
         {browsingCountries || !country ? (

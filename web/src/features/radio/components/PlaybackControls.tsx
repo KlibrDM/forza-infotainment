@@ -20,30 +20,30 @@ export function PlaybackControls({ size = "md" }: { size?: "md" | "lg" }) {
     <div className={cn("flex items-center", big ? "gap-4" : "gap-1")}>
       <Button
         variant="ghost"
-        size={big ? "icon-lg" : "icon"}
+        size="icon-lg"
         aria-label="Previous station"
         onClick={previous}
         disabled={!canSkip}
       >
-        <SkipBack className={big ? "size-6" : undefined} />
+        <SkipBack className={big ? "size-6" : "size-5"} />
       </Button>
       <Button
-        size={big ? "icon-lg" : "icon"}
+        size="icon-lg"
         aria-label={isPlaying ? "Pause" : "Play"}
         onClick={toggle}
         disabled={!hasStation}
-        className={cn("rounded-full", big && "size-14")}
+        className={cn("rounded-full", big ? "size-14" : "size-11")}
       >
-        <PlayIcon className={cn(big ? "size-7" : "size-4", PlayIcon === Loader2 && "animate-spin")} />
+        <PlayIcon className={cn(big ? "size-7" : "size-6", PlayIcon === Loader2 && "animate-spin")} />
       </Button>
       <Button
         variant="ghost"
-        size={big ? "icon-lg" : "icon"}
+        size="icon-lg"
         aria-label="Next station"
         onClick={next}
         disabled={!canSkip}
       >
-        <SkipForward className={big ? "size-6" : undefined} />
+        <SkipForward className={big ? "size-6" : "size-5"} />
       </Button>
     </div>
   );

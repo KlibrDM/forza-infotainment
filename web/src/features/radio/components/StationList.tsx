@@ -18,7 +18,7 @@ export function StationList({ country, onBack }: { country: RadioCountry; onBack
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2 pr-5">
         <Button variant="ghost" size="lg" onClick={onBack} className="-ml-2 h-11">
           <ChevronLeft className="size-5" />
           Countries
@@ -28,7 +28,7 @@ export function StationList({ country, onBack }: { country: RadioCountry; onBack
         </h3>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto pr-5">
         {isPending ? (
           <ListState loading />
         ) : isError ? (
