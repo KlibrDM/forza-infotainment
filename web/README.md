@@ -53,7 +53,7 @@ choice is remembered, and calibration always uses the north-up view. Implemented
 ```
 src/
   app/                 App root, providers (Query, Tooltip, Toaster, theme), error boundary
-  api/                 HTTP functions (fetch wrapper, server status, cars – mock)
+  api/                 HTTP functions (fetch wrapper, server status, radio-browser.info, cars – mock)
   hooks/
     queries/           TanStack Query hooks + query-key factory (one hook per file)
     useClock, useWakeLock, useFullscreen
@@ -61,13 +61,14 @@ src/
     telemetryStore     live data from the WebSocket (packet, status, trail)
     settingsStore      persisted user preferences
     uiStore            active screen, map mode
-    radioStore         station, play intent, volume (persisted)
+    radioStore         country, station, play intent, volume (persisted)
     mapCalibrationStore  per-map calibration points (persisted)
   lib/
     telemetry/         framework-agnostic WebSocket client (reconnect, ping)
     map/calibration.ts world→image transform math (+ tests)
+    radio/             radio-browser.info response mapping and country search (+ tests)
     format.ts          units, lap times (dayjs)
-  config/              env/endpoints, map image, radio stations
+  config/              env/endpoints, map image, radio-browser.info mirrors
   components/
     ui/                shadcn/ui primitives (add more: npx shadcn@latest add <name>)
     layout/            InfotainmentShell, GearRail, Dock
@@ -107,11 +108,25 @@ The math (`src/lib/map/calibration.ts`) is a least-squares **similarity** (2+ po
 transform from Forza world X/Z (metres) to image pixels. For very large maps (> ~16k px), switch `ImageOverlay` in
 `LiveMap.tsx` to a `TileLayer` with pre-cut tiles.
 
-## Adding radio stations
+## Radio
 
-Edit `src/config/radioStations.ts`. Use `kind: "stream"` for a direct audio URL (played by an `<audio>` element) or
-`kind: "embed"` for an embeddable player URL (rendered in a hidden iframe). The `RadioEngine` is mounted at the app
-root, so opening or closing screens never stops playback.
+Stations come from [radio-browser.info](https://www.radio-browser.info), a free community directory of internet
+radio. The browser calls it directly (it sends CORS headers); nothing goes through the Python app, so the screen
+needs internet access for the radio.
+
+- **Media screen:** with no country chosen yet it opens on the **country list** (searchable). Pick a country to see
+  its **top 20 stations by votes**; **‹ Countries** goes back to the list. The country and the selected station are
+  remembered (`fi.radio` in localStorage), so the next visit opens straight on that country's stations and the
+  station can be played again right away, even from the dock's mini player.
+- **Playback** uses the station's `url_resolved` stream URL from the API in an `<audio>` element. Previous/next step
+  through the list the station was picked from. Some streams (HLS on some browsers, or `http://` streams when the
+  app itself is served over `https://`) may not play; the player then shows an error toast.
+- Mirrors are discovered at runtime from `all.api.radio-browser.info`; a fallback list lives in
+  `src/config/radioBrowser.ts` and is tried after the discovered ones (mirror names change over time). Requests go to `src/api/radioBrowser.ts`, mapping
+  and validation to `src/lib/radio/radioBrowser.ts`.
+
+The `RadioEngine` is mounted at the app root, so opening or closing screens never stops playback. It still supports
+`kind: "embed"` stations (hidden iframe) for custom sources.
 
 ## Register Car
 
