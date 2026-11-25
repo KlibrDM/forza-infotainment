@@ -87,7 +87,7 @@ src/hooks/queries TanStack Query hooks: one hook per file, keys from queryKeys.t
 src/hooks/        generic hooks (useClock, useWakeLock, useFullscreen)
 src/stores/       Zustand stores
 src/lib/          framework-agnostic logic (telemetry client, map calibration math, formatting) + unit tests
-src/config/       env/endpoints, map image + shipped calibration, radio stations
+src/config/       env/endpoints, map image + shipped calibration, radio-browser mirrors
 src/types/        shared types (telemetry wire format, radio)
 src/components/ui shadcn/ui primitives      src/components/layout  shell, gear rail, dock
 src/features/<x>/ feature code: components/, hooks/, lib/ local to the feature
@@ -132,8 +132,11 @@ src/features/<x>/ feature code: components/, hooks/, lib/ local to the feature
 
 ### Radio
 
-Stations are data in `src/config/radioStations.ts` (`kind: "stream"` → `<audio>`, `kind: "embed"` → hidden iframe).
-The current URLs are **placeholders**. UI talks only to `radioStore`; only `RadioEngine` touches media elements.
+Stations come from the external **radio-browser.info** API, called directly from the browser (`src/api/radioBrowser.ts`,
+mirror list in `src/config/radioBrowser.ts`, pure mapping + tests in `src/lib/radio/`). The Media screen shows a
+country list, then that country's top 20 stations by votes; `radioStore` persists the country, the selected station
+and its list. `kind: "stream"` → `<audio>`, `kind: "embed"` → hidden iframe. UI talks only to `radioStore`; only
+`RadioEngine` touches media elements. This is the one place the frontend talks to a non-same-origin host.
 
 ## Repository hygiene
 

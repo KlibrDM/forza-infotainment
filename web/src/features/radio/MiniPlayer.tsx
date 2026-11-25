@@ -22,7 +22,7 @@ export function MiniPlayer() {
       >
         <StationArt station={station} className="size-10 text-sm" />
         <span className="min-w-0">
-          <span className="block truncate text-sm font-semibold">{station.name}</span>
+          <span className="block truncate text-sm font-semibold">{station?.name ?? "Radio"}</span>
           <span
             className={cn(
               "block truncate text-xs text-muted-foreground",
@@ -30,7 +30,7 @@ export function MiniPlayer() {
               isPlaying && status === "playing" && "text-success",
             )}
           >
-            {status === "idle" ? station.genre : RADIO_STATUS_TEXT[status]}
+            {!station ? "Choose a station" : status === "idle" ? station.genre : RADIO_STATUS_TEXT[status]}
           </span>
         </span>
       </button>

@@ -2,7 +2,8 @@
 
 An external infotainment dashboard for **Forza Horizon 6**, driven by the game's UDP **Data Out** telemetry.
 Open it on a tablet, phone or second monitor: live car details, a calibratable map with your car's position,
-and a radio player, in a car-style infotainment layout.
+and an internet radio player (stations from [radio-browser.info](https://www.radio-browser.info), needs internet), in a
+car-style infotainment layout.
 
 > Unofficial fan project. Not affiliated with or endorsed by Microsoft, Xbox Game Studios or Playground Games.
 > "Forza" and "Forza Horizon" are trademarks of Microsoft Corporation.

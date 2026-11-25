@@ -7,6 +7,11 @@ export const queryKeys = {
   cars: {
     all: ["cars"] as const,
   },
+  radio: {
+    all: ["radio"] as const,
+    countries: () => [...queryKeys.radio.all, "countries"] as const,
+    stations: (countryCode: string) => [...queryKeys.radio.all, "stations", countryCode] as const,
+  },
 };
 
 export const mutationKeys = {

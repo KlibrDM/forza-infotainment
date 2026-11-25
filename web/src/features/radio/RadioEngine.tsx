@@ -26,7 +26,7 @@ export function RadioEngine() {
     if (!audio) return;
     const { setStatus, fail } = useRadioStore.getState();
 
-    if (!isPlaying || station.kind !== "stream") {
+    if (!isPlaying || !station || station.kind !== "stream") {
       audio.pause();
       audio.removeAttribute("src");
       audio.load();
@@ -56,7 +56,14 @@ export function RadioEngine() {
   useEffect(() => {
     if (!("mediaSession" in navigator)) return;
     const { play, pause, next, previous } = useRadioStore.getState();
-    navigator.mediaSession.metadata = new MediaMetadata({ title: station.name, artist: station.genre, album: "Radio" });
+    navigator.mediaSession.metadata = station
+      ? new MediaMetadata({
+          title: station.name,
+          artist: station.genre,
+          album: "Radio",
+          artwork: station.favicon ? [{ src: station.favicon }] : [],
+        })
+      : null;
     navigator.mediaSession.setActionHandler("play", () => play());
     navigator.mediaSession.setActionHandler("pause", pause);
     navigator.mediaSession.setActionHandler("nexttrack", next);
@@ -64,7 +71,7 @@ export function RadioEngine() {
     navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
   }, [station, isPlaying]);
 
-  const embedActive = isPlaying && station.kind === "embed";
+  const embedActive = isPlaying && station?.kind === "embed";
 
   return (
     <>
@@ -74,7 +81,7 @@ export function RadioEngine() {
         onPlaying={() => useRadioStore.getState().setStatus("playing")}
         onWaiting={() => playingRef.current && useRadioStore.getState().setStatus("loading")}
         onError={() => {
-          if (!playingRef.current) return; // errors from clearing the src
+          if (!playingRef.current || !station) return; // errors from clearing the src
           useRadioStore.getState().fail();
           toast.error(`Can't play ${station.name}`, {
             id: `radio-error-${station.id}`,
@@ -82,7 +89,7 @@ export function RadioEngine() {
           });
         }}
       />
-      {embedActive && (
+      {embedActive && station && (
         // Embedded players keep playing as long as this iframe stays mounted.
         // It is kept off-screen; volume is controlled by the embed itself.
         <iframe
