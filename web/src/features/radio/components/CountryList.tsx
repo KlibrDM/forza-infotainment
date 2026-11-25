@@ -22,7 +22,7 @@ export function CountryList({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex shrink-0 items-center gap-3">
+      <div className="flex shrink-0 items-center gap-3 pr-5">
         <h3 className="flex-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Countries</h3>
         <div className="relative w-64">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -37,7 +37,7 @@ export function CountryList({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto pr-5">
         {isPending ? (
           <ListState loading />
         ) : isError ? (

@@ -29,6 +29,7 @@ export const SCREENS: Record<ScreenId, ScreenDefinition> = {
     title: "Media",
     icon: Radio,
     coverage: "map",
+    splittable: true,
     component: lazy(() => import("@/features/radio/RadioScreen").then((m) => ({ default: m.RadioScreen }))),
   },
   phone: { title: "Phone", icon: Phone, coverage: "map", component: placeholder("PhoneScreen") },
