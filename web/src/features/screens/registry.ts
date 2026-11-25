@@ -1,4 +1,4 @@
-import { CalendarDays, Camera, CarFront, LayoutGrid, Phone, Radio, Settings, type LucideIcon } from "lucide-react";
+import { Activity, CalendarDays, Camera, CarFront, LayoutGrid, Phone, Radio, Settings, type LucideIcon } from "lucide-react";
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 
 import type { ScreenCoverage, ScreenId } from "@/features/screens/screenIds";
@@ -7,6 +7,8 @@ export type ScreenDefinition = {
   title: string;
   icon: LucideIcon;
   coverage: ScreenCoverage;
+  /** Offers a split-view button: the map keeps half of its column, the screen takes the other half. */
+  splittable?: boolean;
   component: LazyExoticComponent<ComponentType>;
 };
 
@@ -16,6 +18,13 @@ const placeholder = (name: "VehicleScreen" | "PhoneScreen" | "CalendarScreen" | 
 /** Every screen that can be opened from the dock. Screens are code-split. */
 export const SCREENS: Record<ScreenId, ScreenDefinition> = {
   vehicle: { title: "Vehicle", icon: CarFront, coverage: "map", component: placeholder("VehicleScreen") },
+  stats: {
+    title: "Live stats",
+    icon: Activity,
+    coverage: "map",
+    splittable: true,
+    component: lazy(() => import("@/features/stats/StatsScreen").then((m) => ({ default: m.StatsScreen }))),
+  },
   media: {
     title: "Media",
     icon: Radio,
