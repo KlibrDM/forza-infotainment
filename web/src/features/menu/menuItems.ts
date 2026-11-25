@@ -1,4 +1,5 @@
 import {
+  Activity,
   BadgePlus,
   CalendarDays,
   Camera,
@@ -24,6 +25,7 @@ export type MenuItem = {
 /** Items shown in the bottom dock, left to right. */
 export const DOCK_ITEMS: MenuItem[] = [
   { id: "vehicle", label: "Vehicle", icon: CarFront, type: "screen", screen: "vehicle" },
+  { id: "stats", label: "Live stats", icon: Activity, type: "screen", screen: "stats" },
   { id: "navigate", label: "Navigation", icon: Navigation, type: "action", action: "navigate" },
   { id: "media", label: "Media", icon: Radio, type: "screen", screen: "media" },
   { id: "phone", label: "Phone", icon: Phone, type: "screen", screen: "phone" },

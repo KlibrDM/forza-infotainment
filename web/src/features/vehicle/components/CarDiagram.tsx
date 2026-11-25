@@ -1,0 +1,55 @@
+import { frontWheelAngle } from "@/features/vehicle/lib/steering";
+import { useTelemetryStore } from "@/stores/telemetryStore";
+import type { Wheel } from "@/types/telemetry";
+
+const WHEEL_W = 22;
+const WHEEL_H = 42;
+
+const LAYOUT: { wheel: Wheel; x: number; y: number; front: boolean }[] = [
+  { wheel: "FrontLeft", x: 24, y: 36, front: true },
+  { wheel: "FrontRight", x: 114, y: 36, front: true },
+  { wheel: "RearLeft", x: 24, y: 128, front: false },
+  { wheel: "RearRight", x: 114, y: 128, front: false },
+];
+
+/**
+ * Top-down car illustration. The front wheels turn with the steering input.
+ * Tyre temperatures and other per-wheel data live in the Live stats screen.
+ */
+export function CarDiagram() {
+  const hasPacket = useTelemetryStore((s) => s.packet !== null);
+  const angle = useTelemetryStore((s) => frontWheelAngle(s.packet?.derived.steer));
+
+  return (
+    <svg viewBox="0 0 160 200" className="mx-auto h-52 max-w-full" role="img" aria-label="Car">
+      {/* body */}
+      <rect x="42" y="14" width="76" height="172" rx="30" className="fill-muted stroke-border" strokeWidth="2" />
+      <rect x="52" y="54" width="56" height="34" rx="8" className="fill-background/60" />
+      <rect x="52" y="124" width="56" height="26" rx="8" className="fill-background/60" />
+      {LAYOUT.map(({ wheel, x, y, front }) => {
+        const cx = x + WHEEL_W / 2;
+        const cy = y + WHEEL_H / 2;
+        return (
+          <g
+            key={wheel}
+            style={{
+              transform: front ? `rotate(${angle}deg)` : undefined,
+              transformOrigin: `${cx}px ${cy}px`,
+              transition: "transform 60ms linear",
+            }}
+          >
+            <rect
+              x={x}
+              y={y}
+              width={WHEEL_W}
+              height={WHEEL_H}
+              rx="6"
+              className="fill-foreground/80"
+              opacity={hasPacket ? 1 : 0.35}
+            />
+          </g>
+        );
+      })}
+    </svg>
+  );
+}

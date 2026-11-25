@@ -42,6 +42,18 @@ at build time; users can also override it at runtime in Settings → Connection.
 
 Screens open over the map. **Settings** opens over the map and the details panel. The gear rail and dock stay visible.
 
+**Vehicle details panel:** clock and link status, speed / gear / RPM, the car's class and PI, and a top-down car whose
+front wheels turn with the steering input (`features/vehicle/lib/steering.ts`; Forza only reports the input, so the
+drawn lock of ±30° is a display choice, not the real wheel angle).
+
+**Live stats** (dock, pulse icon) shows the detailed telemetry grouped by category: **Inputs** (throttle, brake,
+clutch, handbrake, steering), **Engine** (RPM, power, torque, boost, fuel), **Tyres** (temperature, slip ratio/angle,
+combined slip, suspension travel per wheel), **Motion** (speed, lateral/longitudinal/vertical g, pitch, roll,
+altitude, distance) and **Session** (position, lap, lap and race times). The **split view** button in its header puts
+the screen next to the map instead of over it: the map keeps half of its column and stays usable, and the vehicle
+panel stays visible. The choice is remembered until the page reloads. A screen opts in with `splittable: true` in
+`features/screens/registry.ts`.
+
 **Map views** (top-right buttons on the map): the default north-up map, or a **car view** (navigation icon) where the
 map rotates around the car so it always points up, the car sits near the bottom of the map, and the map is tilted in
 perspective like a GPS. Car view always follows the car and disables dragging; use the compass button to go back. The
@@ -60,7 +72,7 @@ src/
   stores/              Zustand stores
     telemetryStore     live data from the WebSocket (packet, status, trail)
     settingsStore      persisted user preferences
-    uiStore            active screen, map mode
+    uiStore            active screen, map mode, split view
     radioStore         country, station, play intent, volume (persisted)
     mapCalibrationStore  per-map calibration points (persisted)
   lib/
@@ -74,7 +86,8 @@ src/
     layout/            InfotainmentShell, GearRail, Dock
   features/
     telemetry/         TelemetryConnection (WebSocket → store), link status hook
-    vehicle/           details panel and its widgets
+    vehicle/           details panel and its widgets (speed, car identity, steering car diagram)
+    stats/             Live stats screen (grouped telemetry statistics)
     map/               Leaflet map, car marker, trail, follow, calibration UI
     radio/             RadioEngine (headless audio), MiniPlayer, RadioScreen
     screens/           screen registry, overlay host, placeholder screens

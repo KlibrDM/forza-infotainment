@@ -1,5 +1,6 @@
 export const SCREEN_IDS = [
   "vehicle",
+  "stats",
   "media",
   "phone",
   "calendar",

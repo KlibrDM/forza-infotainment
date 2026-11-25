@@ -1,4 +1,4 @@
-import { Loader2, X } from "lucide-react";
+import { Columns2, Loader2, Maximize2, X } from "lucide-react";
 import { Suspense, useEffect } from "react";
 
 import { ErrorBoundary } from "@/app/ErrorBoundary";
@@ -11,11 +11,15 @@ import { useUiStore } from "@/stores/uiStore";
  * Renders the active dock screen as an overlay. Positioned inside <main>:
  *  - "map" coverage: over the map column only
  *  - "map-and-details": over the details panel and the map
+ *  - split view ("splittable" screens): in the layout flow next to the map, so the map shrinks to half of its
+ *    column and stays fully usable. It must stay the last child of <main> for this.
  * The gear rail and dock always stay visible and usable.
  */
 export function ScreenHost() {
   const activeScreen = useUiStore((s) => s.activeScreen);
   const closeScreen = useUiStore((s) => s.closeScreen);
+  const splitView = useUiStore((s) => s.splitView);
+  const toggleSplitView = useUiStore((s) => s.toggleSplitView);
 
   useEffect(() => {
     if (!activeScreen) return;
@@ -25,7 +29,8 @@ export function ScreenHost() {
   }, [activeScreen, closeScreen]);
 
   if (!activeScreen) return null;
-  const { title, icon: Icon, coverage, component: Screen } = SCREENS[activeScreen];
+  const { title, icon: Icon, coverage, splittable, component: Screen } = SCREENS[activeScreen];
+  const split = splittable === true && splitView;
 
   return (
     <div
@@ -34,15 +39,29 @@ export function ScreenHost() {
       aria-modal="false"
       aria-label={title}
       className={cn(
-        "absolute top-2 right-2 bottom-0 z-[1100] flex flex-col overflow-hidden rounded-2xl border bg-background/95 shadow-2xl backdrop-blur-xl",
+        "z-[1100] flex flex-col overflow-hidden rounded-2xl border bg-background/95 shadow-2xl backdrop-blur-xl",
         "animate-in duration-200 fade-in-0 slide-in-from-bottom-4",
-        coverage === "map" ? "left-[calc(var(--details-w)+1rem)]" : "left-2",
+        split
+          ? "relative min-w-0 flex-1"
+          : cn("absolute top-2 right-2 bottom-0", coverage === "map" ? "left-[calc(var(--details-w)+1rem)]" : "left-2"),
       )}
     >
       <header className="flex shrink-0 items-center gap-3 border-b px-5 py-3">
         <Icon className="size-5 text-muted-foreground" />
-        <h2 className="flex-1 text-lg font-semibold">{title}</h2>
-        <Button variant="ghost" size="icon-lg" aria-label={`Close ${title}`} onClick={closeScreen}>
+        <h2 className="flex-1 truncate text-lg font-semibold">{title}</h2>
+        {splittable && (
+          <Button
+            variant="ghost"
+            size="icon-lg"
+            className="size-11"
+            aria-label={split ? "Exit split view" : "Split view"}
+            aria-pressed={split}
+            onClick={toggleSplitView}
+          >
+            {split ? <Maximize2 className="size-5" /> : <Columns2 className="size-5" />}
+          </Button>
+        )}
+        <Button variant="ghost" size="icon-lg" className="size-11" aria-label={`Close ${title}`} onClick={closeScreen}>
           <X className="size-5" />
         </Button>
       </header>
