@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 import type { WorldPoint } from "@/lib/map/calibration";
-import type { ConnectionState, ServerStatus, TelemetryPacket } from "@/types/telemetry";
+import type { ClientMessage, ConnectionState, ServerStatus, TelemetryPacket } from "@/types/telemetry";
 
 /** Packets older than this are considered stale (game paused / closed). */
 export const STALE_AFTER_MS = 2_000;
@@ -17,6 +17,13 @@ type TelemetryState = {
   /** Recent driven path in world coordinates (for the map breadcrumb). */
   trail: WorldPoint[];
 
+  /**
+   * Sends a message to the host over the WebSocket owned by `TelemetryConnection`.
+   * Returns false when there is no open connection (the message is dropped, never queued).
+   */
+  sendToHost: (message: ClientMessage) => boolean;
+
+  setSender: (send: ((message: ClientMessage) => boolean) | null) => void;
   setConnection: (state: ConnectionState) => void;
   setStatus: (status: ServerStatus) => void;
   ingestPacket: (packet: TelemetryPacket, seq: number) => void;
@@ -35,6 +42,8 @@ export const useTelemetryStore = create<TelemetryState>()((set, get) => ({
   lastPacketAt: null,
   trail: [],
 
+  sendToHost: () => false,
+  setSender: (send) => set({ sendToHost: send ?? (() => false) }),
   setConnection: (connection) => set({ connection }),
   setStatus: (status) => set({ status }),
 

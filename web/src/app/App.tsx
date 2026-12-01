@@ -1,6 +1,7 @@
 import { AppProviders } from "@/app/providers";
 import { ErrorBoundary } from "@/app/ErrorBoundary";
 import { InfotainmentShell } from "@/components/layout/InfotainmentShell";
+import { AutoGearbox } from "@/features/gearbox/AutoGearbox";
 import { RadioEngine } from "@/features/radio/RadioEngine";
 import { TelemetryConnection } from "@/features/telemetry/TelemetryConnection";
 import { useWakeLock } from "@/hooks/useWakeLock";
@@ -15,6 +16,7 @@ export function App() {
       {/* Headless services live at the root so screens/menus can never unmount them. */}
       <TelemetryConnection />
       <RadioEngine />
+      <AutoGearbox />
       <ErrorBoundary>
         <InfotainmentShell />
       </ErrorBoundary>

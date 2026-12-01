@@ -1,4 +1,5 @@
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { DriveModeSelector } from "@/features/gearbox/components/DriveModeSelector";
 import { MiniPlayer } from "@/features/radio/MiniPlayer";
 import { CarDiagram } from "@/features/vehicle/components/CarDiagram";
 import { CarIdentity } from "@/features/vehicle/components/CarIdentity";
@@ -7,7 +8,8 @@ import { SpeedCluster } from "@/features/vehicle/components/SpeedCluster";
 
 /**
  * Left column: speed, car identity and a top-down car whose front wheels follow the steering.
- * The radio mini player is pinned to the bottom, outside the scroll area, so it is always reachable.
+ * The drive mode selector and the radio mini player are pinned to the bottom, outside the scroll
+ * area, so they are always reachable.
  * Detailed statistics (inputs, engine, tyres, motion, session) live in the Live stats screen.
  */
 export function VehiclePanel() {
@@ -23,7 +25,8 @@ export function VehiclePanel() {
           <CarDiagram />
         </div>
       </ScrollArea>
-      <div className="px-2 pb-2">
+      <div className="space-y-1 px-2 pb-2">
+        <DriveModeSelector />
         <MiniPlayer />
       </div>
     </div>

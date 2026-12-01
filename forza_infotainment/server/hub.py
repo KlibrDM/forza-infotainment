@@ -10,6 +10,10 @@ Protocol (all messages are JSON text frames)::
 
     client -> server
       {"type": "ping"}
+      {"type": "keyPress", "key": "e"}                 # relayed as a simulated key press
+
+Key presses are relayed as-is (the web app's auto gearbox decides when to shift); only
+the keys in ``keyboard.ALLOWED_KEYS`` are accepted, and a key already held is not re-pressed.
 
 Telemetry is rate limited to ``max_rate_hz``; only the newest packet is sent
 so slow clients never build up a backlog.
@@ -26,6 +30,7 @@ from urllib.parse import urlsplit
 from aiohttp import WSMsgType, hdrs, web
 
 from forza_infotainment import __version__
+from forza_infotainment.keyboard import KeyPresser, NullKeyboard, normalize_key
 
 log = logging.getLogger(__name__)
 
@@ -63,8 +68,15 @@ def origin_matches_host(origin: str, host: str) -> bool:
 
 
 class TelemetryHub:
-    def __init__(self, status_provider: Callable[[], dict[str, Any]], max_rate_hz: float = 60.0) -> None:
+    def __init__(
+        self,
+        status_provider: Callable[[], dict[str, Any]],
+        max_rate_hz: float = 60.0,
+        keyboard: KeyPresser | None = None,
+    ) -> None:
         self._status_provider = status_provider
+        self._keyboard: KeyPresser = keyboard or NullKeyboard()
+        self._keys_down: dict[str, asyncio.Task[None]] = {}
         self._clients: set[web.WebSocketResponse] = set()
         self._interval = 1.0 / max_rate_hz
         self._latest: dict[str, Any] | None = None
@@ -93,6 +105,10 @@ class TelemetryHub:
             except asyncio.CancelledError:
                 pass
             self._task = None
+        for task in list(self._keys_down.values()):
+            task.cancel()  # the presser releases the key on cancellation
+        await asyncio.gather(*self._keys_down.values(), return_exceptions=True)
+        self._keys_down.clear()
         for ws in list(self._clients):
             await ws.close(code=1001, message=b"Server shutting down")
         self._clients.clear()
@@ -166,5 +182,27 @@ class TelemetryHub:
             msg = json.loads(raw)
         except ValueError:
             return
-        if isinstance(msg, dict) and msg.get("type") == "ping":
+        if not isinstance(msg, dict):
+            return
+        if msg.get("type") == "ping":
             await ws.send_str(_dumps({"type": "pong"}))
+        elif msg.get("type") == "keyPress":
+            self._press_key(msg.get("key"))
+
+    def _press_key(self, raw_key: object) -> None:
+        key = normalize_key(raw_key)
+        if key is None:
+            log.warning("Ignored key press request for %.20r (not an allowed key)", raw_key)
+            return
+        if key in self._keys_down:
+            return  # still held from the previous request
+        task = asyncio.create_task(self._run_press(key), name=f"key-press-{key}")
+        self._keys_down[key] = task
+
+    async def _run_press(self, key: str) -> None:
+        try:
+            await self._keyboard.press(key)
+        except Exception:
+            log.exception("Key press %r failed", key)
+        finally:
+            self._keys_down.pop(key, None)

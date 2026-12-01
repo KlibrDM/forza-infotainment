@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from forza_infotainment.backend import Backend  # noqa: E402
 from forza_infotainment.config import AppConfig  # noqa: E402
+from forza_infotainment.keyboard import normalize_key  # noqa: E402
 from simulate_forza import build_packet  # noqa: E402
 
 
@@ -33,6 +34,19 @@ def web_root(tmp_path: Path) -> Path:
     return tmp_path
 
 
+class FakeKeyboard:
+    """Records presses instead of sending them, so tests never type into the desktop."""
+
+    available = True
+
+    def __init__(self) -> None:
+        self.pressed: list[str] = []
+
+    async def press(self, key: str) -> None:
+        self.pressed.append(key)
+        await asyncio.sleep(0.05)
+
+
 @pytest.fixture
 def backend(web_root: Path):
     cfg = AppConfig(
@@ -42,7 +56,7 @@ def backend(web_root: Path):
         http_port=free_port(socket.SOCK_STREAM),
         web_root=str(web_root),
     )
-    b = Backend(cfg)
+    b = Backend(cfg, keyboard=FakeKeyboard())
     b.start()
     yield b
     b.shutdown()
@@ -135,3 +149,33 @@ def test_websocket_rejects_cross_origin(backend: Backend):
                 assert exc.value.status == 403
 
     run(go())
+
+
+def test_websocket_relays_allowed_key_presses(backend: Backend):
+    keyboard = backend.keyboard
+    assert isinstance(keyboard, FakeKeyboard)
+    url = f"ws://127.0.0.1:{backend.config.http_port}/ws"
+
+    async def go():
+        async with aiohttp.ClientSession() as s, s.ws_connect(url) as ws:
+            hello = json.loads((await ws.receive(timeout=5)).data)
+            assert hello["status"]["input"]["keyRelay"] is True
+            await ws.send_json({"type": "keyPress", "key": "E"})  # normalised to "e"
+            for key in ("enter", "", 5, None, "\n", "ctrl"):  # never relayed
+                await ws.send_json({"type": "keyPress", "key": key})
+            await ws.send_json({"type": "keyPress", "key": "e"})  # still held: dropped
+            await asyncio.sleep(0.2)
+            await ws.send_json({"type": "keyPress", "key": "q"})
+            await ws.send_json({"type": "ping"})  # handled after the press request
+            assert json.loads((await ws.receive(timeout=5)).data)["type"] == "pong"
+            await asyncio.sleep(0.1)
+
+    run(go())
+    assert keyboard.pressed == ["e", "q"]
+
+
+def test_normalize_key():
+    assert normalize_key("Q") == "q"
+    assert normalize_key("7") == "7"
+    for bad in ("", "qq", " ", "\r", "é", None, 1, ["e"]):
+        assert normalize_key(bad) is None

@@ -17,6 +17,7 @@ from typing import Any, Coroutine, TypeVar
 
 from forza_infotainment import __version__
 from forza_infotainment.config import AppConfig
+from forza_infotainment.keyboard import KeyPresser, default_keyboard
 from forza_infotainment.netinfo import display_host, lan_ips
 from forza_infotainment.server import TelemetryHub, WebServer
 from forza_infotainment.telemetry import TelemetryListener
@@ -52,8 +53,9 @@ class Snapshot:
 
 
 class Backend:
-    def __init__(self, config: AppConfig) -> None:
+    def __init__(self, config: AppConfig, keyboard: KeyPresser | None = None) -> None:
         self.config = config
+        self.keyboard = keyboard if keyboard is not None else default_keyboard()
         self._loop: asyncio.AbstractEventLoop | None = None
         self._thread: threading.Thread | None = None
         self._ready = threading.Event()
@@ -104,7 +106,7 @@ class Backend:
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
         self._loop = loop
-        self.hub = TelemetryHub(self._status_dict, self.config.ws_max_rate_hz)
+        self.hub = TelemetryHub(self._status_dict, self.config.ws_max_rate_hz, self.keyboard)
         self.listener = TelemetryListener(self._on_packet, self.config.packet_format)
         self.web = WebServer(self.hub, self.config.resolved_web_root(), self._status_dict, self.config.ws_path)
         loop.call_soon(self._ready.set)
@@ -200,6 +202,7 @@ class Backend:
                 "clients": self.hub.client_count if self.hub else 0,
                 "lanUrls": [f"http://{ip}:{port}" for ip in lan_ips()],
             },
+            "input": {"keyRelay": self.keyboard.available},
         }
 
     def snapshot(self) -> Snapshot:

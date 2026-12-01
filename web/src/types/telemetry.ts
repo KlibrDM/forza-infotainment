@@ -123,6 +123,11 @@ export type ServerStatus = {
     clients: number;
     lanUrls: string[];
   };
+  /** Absent on hosts older than the key relay. */
+  input?: {
+    /** True when the host can simulate key presses (Windows only). */
+    keyRelay: boolean;
+  };
 };
 
 export type ServerMessage =
@@ -130,5 +135,11 @@ export type ServerMessage =
   | { type: "telemetry"; seq: number; data: TelemetryPacket }
   | { type: "status"; status: ServerStatus }
   | { type: "pong" };
+
+/** Messages the web app sends to the Python app. */
+export type ClientMessage =
+  | { type: "ping" }
+  /** Relayed by the host as a simulated key press: a single letter or digit. */
+  | { type: "keyPress"; key: string };
 
 export type ConnectionState = "connecting" | "open" | "closed";
