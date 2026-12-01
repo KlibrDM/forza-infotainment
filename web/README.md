@@ -33,16 +33,38 @@ at build time; users can also override it at runtime in Settings → Connection.
 ```
 ┌────┬──────────────┬─────────────────────────────┐
 │AUTO│   Vehicle    │                             │
-│ P  │   details    │   Map  (screens open here)  │
-│ R  │              │                             │
-│ N  │ Drive mode   │                             │
-│ D  │ Mini player  │                             │
+│[D] │   details    │   Map  (screens open here)  │
+│ ^  │              │                             │
+│(3) │              │                             │
+│ v  │ Drive mode   │                             │
+│[R] │ Mini player  │                             │
 │    ├──────────────┴─────────────────────────────┤
 │    │   Dock: menu items           − Volume +    │
 └────┴────────────────────────────────────────────┘
 ```
 
 Screens open over the map. **Settings** opens over the map and the details panel. The gear rail and dock stay visible.
+
+**Gear rail:** a dot-matrix strip (`.dot-matrix` in `index.css`) with the AUTO toggle on top and, right below it, a drag
+selector (`features/gearbox/components/GearSelector.tsx`, built on `@dnd-kit/core`). The knob shows the current gear and
+sits in the **[D]** slot for drive gears, the **[R]** slot for reverse and the middle for neutral ("P" with no game data).
+Two chevrons travel with the knob, just above and below it; the one on the active side turns blue. The selector fills
+the rail below AUTO: [D] and [R] are up to 320 px apart and move closer on short screens such as a phone in landscape
+(`lib/selectorLayout.ts`, never closer than 140 px). FH reports neutral
+for a moment on every shift (1 → N → 2), so the knob only shows neutral once it has lasted 300 ms
+(`hooks/useDisplayedGear.ts`), and never while a drag-initiated gear change is running (1 → N → R can sit in N longer).
+Below 15 km/h, with live telemetry, drag the knob into **[R]** or **[D]** to change gear:
+
+- **Drive → reverse:** one downshift (Q) per gear, each sent 50 ms after telemetry shows the previous shift has landed
+  (3rd → 2nd → 1st → R; the neutral shown mid-shift doesn't count), at most one press per 100 ms because the host holds
+  each key for 50 ms. A press that leaves the gear unchanged is retried after 500 ms; once the gear has moved into
+  neutral the game is shifting, so it waits up to 1.5 s before pressing again (two retries at most, then a toast reports
+  the failure).
+- **Reverse → drive:** a single upshift (E).
+- Neutral can't be selected yet. From neutral, one press either way is assumed to reach R or 1st (not confirmed for FH6).
+
+The logic is in `features/gearbox/lib/gearChange.ts` (+ tests). At these speeds the auto gearbox's RPM rules don't
+shift, so the two don't fight.
 
 **Vehicle details panel:** clock and link status, speed / gear / RPM, the car's class and PI, and a top-down car whose
 front wheels turn with the steering input (`features/vehicle/lib/steering.ts`; Forza only reports the input, so the
@@ -125,7 +147,8 @@ src/
   features/
     telemetry/         TelemetryConnection (WebSocket → store), link status hook
     vehicle/           details panel and its widgets (speed, car identity, steering car diagram)
-    gearbox/           AutoGearbox (headless), drive mode selector, AUTO toggle, shift rules (+ tests)
+    gearbox/           AutoGearbox (headless), drive mode selector, AUTO toggle, drag gear selector,
+                       shift rules and gear-change sequencing (+ tests)
     stats/             Live stats screen (grouped telemetry statistics)
     map/               Leaflet map, car marker, trail, follow, calibration UI
     radio/             RadioEngine (headless audio), MiniPlayer, DockVolume, RadioScreen

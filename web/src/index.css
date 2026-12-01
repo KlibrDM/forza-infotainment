@@ -172,6 +172,17 @@
 }
 
 @layer components {
+  /* Gear rail background: a fine grid of dots (works with any bg-* colour underneath). */
+  .dot-matrix {
+    background-image: radial-gradient(
+      circle,
+      color-mix(in oklab, var(--muted-foreground) 28%, transparent) 1px,
+      transparent 1.5px
+    );
+    background-size: 9px 9px;
+    background-position: center;
+  }
+
   /* Car marker is rotated and scaled via CSS variables to avoid re-creating the icon each frame. */
   .car-marker {
     transform: rotate(var(--heading, 0deg)) scale(var(--marker-scale, 1));
