@@ -18,6 +18,7 @@ The Python app:
 - **Listens for Data Out UDP packets** from the game and decodes them.
 - **Serves the React dashboard** from `web/` over HTTP, reachable from any device on your network.
 - **Pushes live telemetry over a WebSocket** (`/ws`) to every open dashboard.
+- **Relays key presses** requested by the dashboard (used by its auto gearbox; Windows only).
 - Has a **desktop control panel** (Qt) with sections for game setup, the web server and logs.
 
 ```
@@ -74,6 +75,20 @@ In the game, go to **Settings → HUD and Gameplay**, scroll to the bottom, then
 
 The app's **Game Setup** section shows these values with copy buttons.
 
+### Auto gearbox
+
+The dashboard's **AUTO** button (top of the gear rail) shifts for you: it watches the telemetry and asks this app to
+press the game's shift keys, which the app simulates on this PC. To use it:
+
+- Set the game's transmission to **Manual**, so the game doesn't shift on its own.
+- Keep the default keyboard binds **E** (shift up) and **Q** (shift down). They are hard-coded in the web app for now.
+- Run the host app on the same Windows PC as the game, with the game window focused. Simulated keys go to whichever
+  window has focus. If the game runs as administrator, run the host app as administrator too, or Windows blocks the
+  key presses.
+
+Any device that can reach the dashboard can ask for a key press, so the app only relays single letters and digits
+(never Enter, modifiers or other control keys).
+
 ### Microsoft Store / Game Pass on the same PC
 
 Store apps are blocked from sending to `localhost`. Add a loopback exemption once in an **admin** PowerShell:
@@ -123,6 +138,15 @@ open the dashboard itself; that is by design.
 | `telemetry` | `{seq, data}`: one decoded packet, max 60/s by default (`ws_max_rate_hz`)       |
 | `status`    | `{status}`: listener started/stopped, or the stream started/stopped flowing     |
 | `pong`      | reply to a client `{"type":"ping"}`                                            |
+
+### Messages (client → server, JSON)
+
+| type       | payload                                                                                |
+| ---------- | -------------------------------------------------------------------------------------- |
+| `ping`     | keep-alive, answered with `pong`                                                       |
+| `keyPress` | `{key}`: press and release one key (`a`-`z`, `0`-`9`); ignored while that key is held |
+
+`status.input.keyRelay` is `true` when the host can simulate key presses (Windows).
 
 `data` contains every raw Forza field in camelCase (`currentEngineRpm`, `speed` in m/s, `tireTempFrontLeft`
 in °F, `accel` 0-255, ...) plus a `derived` block with dashboard-ready values: `speedKmh`, `speedMph`,
@@ -199,6 +223,7 @@ forza_infotainment/
   backend.py          Owns the asyncio loop thread; thread-safe start/stop API + snapshots
   config.py           Settings dataclass, JSON load/save
   netinfo.py          Local / LAN IP discovery
+  keyboard.py         Simulated key presses (Windows SendInput) for the auto gearbox
   telemetry/
     packet.py         Data Out packet layouts and decoder
     listener.py       Asyncio UDP listener + stats

@@ -10,6 +10,7 @@ import type { TelemetryPacket } from "@/types/telemetry";
  * Owns the WebSocket to the Python app and feeds the telemetry store.
  * Packets arrive at up to 60 Hz; they are coalesced to one store update per
  * animation frame so React never renders faster than the display.
+ * It also lends the socket to the store (`sendToHost`) for client -> host messages.
  */
 export function TelemetryConnection() {
   const wsUrlOverride = useSettingsStore((s) => s.wsUrlOverride);
@@ -42,10 +43,12 @@ export function TelemetryConnection() {
         }
       },
     });
+    store.setSender((message) => client.send(message));
     client.start();
 
     return () => {
       cancelAnimationFrame(frame);
+      store.setSender(null);
       client.stop();
     };
   }, [wsUrlOverride]);

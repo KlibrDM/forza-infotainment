@@ -1,3 +1,4 @@
+import { AutoGearboxToggle } from "@/features/gearbox/components/AutoGearboxToggle";
 import { cn } from "@/lib/utils";
 import { useTelemetryStore } from "@/stores/telemetryStore";
 
@@ -14,16 +15,17 @@ function useGearPosition(): { position: GearPosition; detail: string | null } {
   return { position: "D", detail: gear };
 }
 
-/** Always-visible gear selector strip (visual only for now). */
+/** Always-visible gear strip: the auto gearbox toggle on top, the current gear position below. */
 export function GearRail() {
   const { position, detail } = useGearPosition();
 
   return (
     <nav
       aria-label="Gear selector"
-      className="flex w-14 shrink-0 flex-col items-center justify-center gap-1 border-r border-border/60 bg-panel py-4"
+      className="flex w-14 shrink-0 flex-col items-center gap-1 border-r border-border/60 bg-panel py-2"
     >
-      <div className="flex flex-col items-center gap-1 rounded-full bg-muted/50 p-1">
+      <AutoGearboxToggle />
+      <div className="mt-auto flex flex-col items-center gap-1 rounded-full bg-muted/50 p-1">
         {GEARS.map((g) => {
           const active = g === position;
           return (
@@ -40,7 +42,7 @@ export function GearRail() {
           );
         })}
       </div>
-      <div className="mt-2 h-5 text-xs font-medium tabular-nums text-muted-foreground">
+      <div className="mt-2 mb-auto h-5 text-xs font-medium tabular-nums text-muted-foreground">
         {detail ? `D${detail}` : ""}
       </div>
     </nav>

@@ -1,5 +1,5 @@
 import { parseServerMessage } from "@/lib/telemetry/parseServerMessage";
-import type { ServerMessage } from "@/types/telemetry";
+import type { ClientMessage, ServerMessage } from "@/types/telemetry";
 
 type Handlers = {
   onMessage: (message: ServerMessage) => void;
@@ -92,7 +92,10 @@ export class TelemetryClient {
     this.reconnectTimer = window.setTimeout(() => this.connect(), delay);
   }
 
-  private send(payload: unknown): void {
-    if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(payload));
+  /** Sends a message if the socket is open. Returns false (and drops it) otherwise. */
+  send(message: ClientMessage): boolean {
+    if (this.socket?.readyState !== WebSocket.OPEN) return false;
+    this.socket.send(JSON.stringify(message));
+    return true;
   }
 }

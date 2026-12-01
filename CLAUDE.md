@@ -68,7 +68,11 @@ in the PR instead.
   Non-finite floats are sanitised (`allow_nan=False`). **If you change a field, update
   `web/src/types/telemetry.ts` in the same change.**
 - **WebSocket:** `server/hub.py` sends only the newest packet, rate-limited (`ws_max_rate_hz`). Messages: `hello`,
-  `telemetry`, `status`, `pong`. Slow clients are dropped, never queued.
+  `telemetry`, `status`, `pong`. Slow clients are dropped, never queued. Clients may send `ping` and `keyPress`.
+- **Key relay:** `keyboard.py` presses keys for the web app's auto gearbox (Windows `SendInput`, no-op elsewhere).
+  The host is only a relay: shift decisions live in the web app. Keep the allowlist (single letters and digits) since
+  any LAN client can send `keyPress`. Tests inject a fake keyboard (`Backend(cfg, keyboard=...)`); never let a test
+  press real keys.
 - **Security (keep these):** no CORS headers on `/api/*`; `/ws` rejects browser handshakes whose `Origin`
   doesn't match `Host` (the Vite proxy rewrites `Origin` in dev); the static handler rejects path traversal; responses never
   echo local filesystem paths; static files get explicit Content-Types (Windows' MIME DB lacks WebP/AVIF).
@@ -96,18 +100,19 @@ src/features/<x>/ feature code: components/, hooks/, lib/ local to the feature
 ### Rules
 
 - **Live data lives in Zustand** (`telemetryStore`). `features/telemetry/TelemetryConnection` is the only WebSocket
-  owner; it coalesces packets to **one store update per animation frame**. Subscribe with **narrow selectors**
+  owner; it coalesces packets to **one store update per animation frame**. Send to the host only via
+  `telemetryStore.sendToHost`. Subscribe with **narrow selectors**
   (use `useShallow` for objects). Never put telemetry in React context or component state.
 - **Server state goes through TanStack Query:** API function in `src/api/`, hook in `src/hooks/queries/`, keys from
   `queryKeys`/`mutationKeys`. UI-side effects such as toasts belong at the call site
   (see `features/registration/useRegisterCurrentCar.ts`). `src/api/cars.ts` is a **mock**: keep its signature
   when wiring the real endpoint.
-- **Headless services mount at the app root** (`App.tsx`): `TelemetryConnection` and `RadioEngine`. Screens and menus
+- **Headless services mount at the app root** (`App.tsx`): `TelemetryConnection`, `RadioEngine` and `AutoGearbox`. Screens and menus
   must never own long-lived resources. This is why the radio keeps playing when menus open.
 - **Screens** are registered in `features/screens/registry.ts` (lazy-loaded) with an id from `screenIds.ts` and a
   `coverage`: `"map"` (over the map) or `"map-and-details"` (Settings). The gear rail and dock always stay visible.
   Dock entries are data in `features/menu/menuItems.ts` (`type: "screen"` or `type: "action"`).
-- **Persisted stores** (`settings`, `radio`, `map-calibration`) use `persist` with a `name` (`fi.*`), a `version`,
+- **Persisted stores** (`settings`, `radio`, `map-calibration`, `gearbox`) use `persist` with a `name` (`fi.*`), a `version`,
   and `partialize`. Never persist functions or play state. Bump `version` (and migrate) when the shape changes.
 - **UI components:** add primitives with `npx shadcn@latest add <name>`, which generates into `src/components/ui`.
   Class merging uses the `cn` package (`@/lib/utils`), not clsx/tailwind-merge. Use theme tokens

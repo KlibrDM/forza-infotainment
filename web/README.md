@@ -32,9 +32,10 @@ at build time; users can also override it at runtime in Settings → Connection.
 
 ```
 ┌────┬──────────────┬─────────────────────────────┐
-│ P  │   Vehicle    │                             │
-│ R  │   details    │   Map  (screens open here)  │
-│ N  │              │                             │
+│AUTO│   Vehicle    │                             │
+│ P  │   details    │   Map  (screens open here)  │
+│ R  │              │                             │
+│ N  │ Drive mode   │                             │
 │ D  │ Mini player  │                             │
 │    ├──────────────┴─────────────────────────────┤
 │    │   Dock: menu items           − Volume +    │
@@ -47,6 +48,37 @@ Screens open over the map. **Settings** opens over the map and the details panel
 front wheels turn with the steering input (`features/vehicle/lib/steering.ts`; Forza only reports the input, so the
 drawn lock of ±30° is a display choice, not the real wheel angle). The radio **mini player** (station, status, previous /
 play-pause / next; tap the station to open the Media screen) is pinned to the bottom of the panel.
+
+**Auto gearbox:** the **AUTO** button at the top of the gear rail turns it on; **Comfort / Dynamic / Sport** above the
+mini player picks the shift points (default Dynamic). Both are remembered (`fi.gearbox` in localStorage). The
+headless `AutoGearbox` (mounted in `App.tsx`) checks each telemetry update and sends `{"type":"keyPress","key":...}`
+over the WebSocket; the host only presses the key. Keys are in `src/config/keybinds.ts` (E up, Q down; the game must
+use manual transmission with these binds). Rules (`features/gearbox/lib/`):
+
+| Mode    | Shift up                     | Shift down                                     |
+| ------- | ---------------------------- | ---------------------------------------------- |
+| Comfort | ≥ C                          | ≤ min(2000, 0.53 × C)                          |
+| Dynamic | relaxed: ≥ C · sporty: ≥ U   | relaxed: as Comfort · sporty: as Sport         |
+| Sport   | ≥ U                          | ≤ 0.65 × U (≤ 0.55 × U in 2nd gear)            |
+
+- U = max RPM − max(1000, 15% of max RPM): 6800 for an 8000 RPM engine (downshift at 4420, or 3740 in 2nd).
+- C = min(3800, 0.75 × U): 3800 / 2000 on engines above about 6100 RPM; lower-revving engines scale down so Comfort
+  always shifts before Sport (4500 RPM engine: 2625 / 1391).
+- 2nd gear uses 0.55 because the 1st → 2nd ratio step is usually the largest; at 0.65 an upshift into 2nd could land
+  below the downshift point and drop straight back to 1st.
+
+Dynamic switches between the relaxed (Comfort) and sporty (Sport) points with hysteresis (`DynamicLatch`): it turns
+sporty as soon as throttle goes above 80% (kickdown), and relaxes only after throttle stays below 45% for 2 s. Between
+45% and 80% it keeps its state, so hovering at any throttle never flips the shift points, and lifting off for a corner
+keeps the gear instead of upshifting. With keyboard throttle (only 0% or 100%) Dynamic acts like Sport while
+accelerating and relaxes 2 s after lifting off.
+
+Always: at least 300 ms between shifts, and the next shift waits until telemetry shows the new gear (up to 1 s). No
+shifting in reverse or neutral, while stopped (< 0.5 m/s) or outside a race/free-roam session; no downshift from 1st,
+no upshift from 10th. **No upshift unless the car's speed is at least 90% of the fastest wheel's speed** (prevents
+cutting power while drifting). Forza reports wheel rotation in rad/s and has no tyre size, so each wheel's rolling
+radius is learned while the car drives straight with grip (`traction.ts`, reset on car change); until then the
+slowest wheel stands in for the car's speed.
 
 **Dock volume:** the right end of the dock has the radio volume: **volume down** and **volume up** buttons (5% per
 press, `features/radio/lib/volume.ts`) and a slider you can drag. Changing the volume unmutes.
@@ -79,19 +111,21 @@ src/
     settingsStore      persisted user preferences
     uiStore            active screen, map mode, split view
     radioStore         country, station, play intent, volume (persisted)
+    gearboxStore       drive mode, auto gearbox on/off (persisted)
     mapCalibrationStore  per-map calibration points (persisted)
   lib/
     telemetry/         framework-agnostic WebSocket client (reconnect, ping)
     map/calibration.ts world→image transform math (+ tests)
     radio/             radio-browser.info response mapping and country search (+ tests)
     format.ts          units, lap times (dayjs)
-  config/              env/endpoints, map image, radio-browser.info mirrors
+  config/              env/endpoints, map image, radio-browser.info mirrors, gearbox keybinds
   components/
     ui/                shadcn/ui primitives (add more: npx shadcn@latest add <name>)
     layout/            InfotainmentShell, GearRail, Dock
   features/
     telemetry/         TelemetryConnection (WebSocket → store), link status hook
     vehicle/           details panel and its widgets (speed, car identity, steering car diagram)
+    gearbox/           AutoGearbox (headless), drive mode selector, AUTO toggle, shift rules (+ tests)
     stats/             Live stats screen (grouped telemetry statistics)
     map/               Leaflet map, car marker, trail, follow, calibration UI
     radio/             RadioEngine (headless audio), MiniPlayer, DockVolume, RadioScreen
@@ -106,7 +140,8 @@ src/
 
 `TelemetryConnection` owns the WebSocket and coalesces packets (up to 60 Hz) into one `telemetryStore` update per
 animation frame. Components subscribe with narrow selectors. Message types: `hello`, `telemetry`, `status`, `pong`
-(see `src/types/telemetry.ts`).
+(see `src/types/telemetry.ts`). Messages to the host (`ClientMessage`: `ping`, `keyPress`) go through
+`telemetryStore.sendToHost`, which `TelemetryConnection` points at its socket; nothing else opens a WebSocket.
 
 ## Adding your map
 
