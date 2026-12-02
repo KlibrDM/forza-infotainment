@@ -21,9 +21,11 @@ export function RadioScreen() {
   };
 
   return (
-    <div className="flex h-full flex-col gap-6 lg:flex-row -mr-5">
+    <div className="-mr-5 flex h-full flex-col gap-4 lg:flex-row lg:gap-6">
       <NowPlaying />
-      <section className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {/* The list keeps a minimum height: when the screen is too short for it (phones), the screen scrolls instead
+          of squeezing the list to nothing. */}
+      <section className="flex min-h-64 min-w-0 flex-1 flex-col">
         {browsingCountries || !country ? (
           <CountryList selectedCode={country?.code} onSelect={selectCountry} />
         ) : (

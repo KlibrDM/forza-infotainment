@@ -7,6 +7,7 @@ import {
   decideShift,
   type ShiftSample,
 } from "@/features/gearbox/lib/shiftController";
+import { MAX_FAILED_UPSHIFTS } from "@/features/gearbox/lib/topGear";
 
 const sample = (overrides: Partial<ShiftSample> = {}): ShiftSample => {
   const speed = overrides.speed ?? 20;
@@ -61,7 +62,7 @@ describe("ShiftController", () => {
   it("waits at least the minimum interval and for the gear to change", () => {
     const c = new ShiftController();
     expect(c.update(sample({ rpm: 4000 }), "comfort", 0)).toBe("up");
-    c.markShifted(3, 0);
+    c.markShifted(3, "up", 0);
 
     // Gear not changed yet: no repeat request, even after the minimum interval.
     expect(c.update(sample({ rpm: 4000 }), "comfort", MIN_SHIFT_INTERVAL_MS + 50)).toBeNull();
@@ -72,9 +73,63 @@ describe("ShiftController", () => {
 
   it("retries after the confirm timeout when the gear never changes", () => {
     const c = new ShiftController();
-    c.markShifted(3, 0);
+    c.markShifted(3, "up", 0);
     expect(c.update(sample({ rpm: 4000 }), "comfort", SHIFT_CONFIRM_TIMEOUT_MS - 1)).toBeNull();
     expect(c.update(sample({ rpm: 4000 }), "comfort", SHIFT_CONFIRM_TIMEOUT_MS)).toBe("up");
+  });
+
+  it("stops upshifting from a gear after repeated failed upshifts (top gear)", () => {
+    const c = new ShiftController();
+    const top = sample({ gear: 6, rpm: 4500 });
+    let now = 0;
+    let requests = 0;
+    // The game never changes gear: requests stop after MAX_FAILED_UPSHIFTS attempts.
+    for (; now < 20_000; now += 50) {
+      if (c.update(top, "comfort", now) === "up") {
+        c.markShifted(6, "up", now);
+        requests += 1;
+      }
+    }
+    expect(requests).toBe(MAX_FAILED_UPSHIFTS);
+    expect(c.learnedTopGear).toBe(6);
+    // Downshifts and lower gears are unaffected.
+    expect(c.update(sample({ gear: 6, rpm: 1500 }), "comfort", (now += 50))).toBe("down");
+    expect(c.update(sample({ gear: 5, rpm: 4500 }), "comfort", now + 50)).toBe("up");
+  });
+
+  it("forgets the learned top gear on a higher gear or a new car", () => {
+    const c = new ShiftController();
+    let now = 0;
+    const learn = (gear: number) => {
+      for (let i = 0; i < MAX_FAILED_UPSHIFTS; i += 1) {
+        expect(c.update(sample({ gear, rpm: 4500 }), "comfort", now)).toBe("up");
+        c.markShifted(gear, "up", now);
+        now += SHIFT_CONFIRM_TIMEOUT_MS;
+        c.update(sample({ gear, rpm: 3000 }), "comfort", now); // times out, gear unchanged
+      }
+      expect(c.learnedTopGear).toBe(gear);
+    };
+
+    learn(4); // e.g. key presses missed while the game was unfocused
+    c.update(sample({ gear: 5, rpm: 3000 }), "comfort", (now += 50)); // driver shifted up by hand
+    expect(c.learnedTopGear).toBeNull();
+
+    learn(5);
+    c.update(sample({ gear: 5, rpm: 3000, carOrdinal: 2 }), "comfort", now + 50);
+    expect(c.learnedTopGear).toBeNull();
+  });
+
+  it("does not learn a top gear when the upshift goes through", () => {
+    const c = new ShiftController();
+    let now = 0;
+    for (let i = 0; i < MAX_FAILED_UPSHIFTS + 2; i += 1) {
+      expect(c.update(sample({ gear: 3, rpm: 4500 }), "comfort", now)).toBe("up");
+      c.markShifted(3, "up", now);
+      now += 100;
+      c.update(sample({ gear: 4, rpm: 3000 }), "comfort", now); // shift landed
+      c.update(sample({ gear: 3, rpm: 3000 }), "comfort", (now += 500)); // driver back in 3rd
+    }
+    expect(c.learnedTopGear).toBeNull();
   });
 
   it("does not count requests that were never sent", () => {
@@ -108,7 +163,7 @@ describe("ShiftController in Dynamic", () => {
       const rpm = 2800 + (now % 700); // 2800..3499: between the relaxed points
       const direction = c.update(sample({ gear, rpm, throttle }), "dynamic", now);
       if (direction) {
-        c.markShifted(gear, now);
+        c.markShifted(gear, direction, now);
         gear += direction === "up" ? 1 : -1;
         shifts += 1;
       }

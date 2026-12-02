@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { GEARBOX_KEYBINDS } from "@/config/keybinds";
 import { startGearChange, type GearTarget } from "@/features/gearbox/lib/gearChange";
+import { useKeybindsStore } from "@/stores/keybindsStore";
 import { useTelemetryStore } from "@/stores/telemetryStore";
 
 /**
@@ -20,11 +20,13 @@ export function useGearChange() {
     setPending(target);
     cancelRef.current = startGearChange(target, {
       getGear: () => useTelemetryStore.getState().packet?.gear,
-      press: (direction) =>
-        useTelemetryStore.getState().sendToHost({
+      press: (direction) => {
+        const { binds } = useKeybindsStore.getState();
+        return useTelemetryStore.getState().sendToHost({
           type: "keyPress",
-          key: direction === "up" ? GEARBOX_KEYBINDS.upshift : GEARBOX_KEYBINDS.downshift,
-        }),
+          key: direction === "up" ? binds.shiftUp : binds.shiftDown,
+        });
+      },
       onFinish: (success) => {
         cancelRef.current = null;
         setPending(null);

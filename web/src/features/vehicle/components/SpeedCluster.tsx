@@ -5,7 +5,7 @@ import { useTelemetryStore } from "@/stores/telemetryStore";
 
 const REDLINE = 0.9;
 
-/** Big speed readout with gear and an RPM bar. */
+/** Big speed readout with an RPM bar (the gear lives in the gear rail). */
 export function SpeedCluster() {
   const packet = useTelemetryStore((s) => s.packet);
   const unit = useSettingsStore((s) => s.speedUnit);
@@ -13,17 +13,18 @@ export function SpeedCluster() {
   const speed = packet ? Math.round(speedFromKmh(packet.derived.speedKmh, unit)) : null;
   const rpm = packet?.currentEngineRpm ?? 0;
   const ratio = Math.min(1, packet?.derived.rpmRatio ?? 0);
-  const gear = packet?.derived.gear ?? "-";
   const redline = ratio >= REDLINE;
 
   return (
-    <div className="flex flex-col items-center pt-2">
-      <div className="flex items-end gap-4">
-        <span className="w-12 text-right text-3xl font-semibold text-muted-foreground tabular-nums">{gear}</span>
-        <span className="min-w-[3ch] text-center text-8xl leading-none font-light tracking-tight tabular-nums">
+    <div className="flex flex-col items-center pt-2 short:px-3">
+      {/* Tighter on short screens (phones), where the panel is narrow too, so three digits fit beside the padding. */}
+      <div className="flex items-end gap-4 short:gap-1">
+        {/* Same width as the unit label, so the speed stays centred. The gear is shown in the gear rail. */}
+        <span aria-hidden className="w-12 short:w-10" />
+        <span className="min-w-[3ch] text-center text-8xl leading-none short:text-7xl font-light tracking-tight tabular-nums">
           {speed ?? "--"}
         </span>
-        <span className="w-12 pb-2 text-sm font-medium text-muted-foreground">{speedLabel(unit)}</span>
+        <span className="w-12 pb-2 text-sm short:w-10 font-medium text-muted-foreground">{speedLabel(unit)}</span>
       </div>
 
       <div className="mt-4 w-full">

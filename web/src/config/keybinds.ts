@@ -1,10 +1,21 @@
 /**
- * Keys the host presses for the auto gearbox. They must match the game's manual shifting binds
- * (Forza Horizon defaults: E = shift up, Q = shift down).
- * Hard-coded for now; a keybind screen will make them configurable.
- * The host relays only single letters and digits.
+ * Game actions the host can press keys for, with their defaults. The keys must match the game's own binds
+ * (Forza Horizon defaults: E = shift up, Q = shift down; G for the convertible roof is assumed, not confirmed for FH6).
+ * Users change them in Settings → Keybinds (`keybindsStore`). The host relays only single letters and digits.
  */
-export const GEARBOX_KEYBINDS = {
-  upshift: "e",
-  downshift: "q",
-} as const;
+export const KEYBIND_ACTIONS = ["shiftUp", "shiftDown", "toggleConvertible"] as const;
+
+export type KeybindAction = (typeof KEYBIND_ACTIONS)[number];
+export type Keybinds = Record<KeybindAction, string>;
+
+export const DEFAULT_KEYBINDS: Keybinds = {
+  shiftUp: "e",
+  shiftDown: "q",
+  toggleConvertible: "g", // not used yet
+};
+
+export const KEYBIND_INFO: Record<KeybindAction, { title: string; description: string }> = {
+  shiftUp: { title: "Shift up", description: "Used by the auto gearbox and the gear selector" },
+  shiftDown: { title: "Shift down", description: "Used by the auto gearbox and the gear selector" },
+  toggleConvertible: { title: "Toggle convertible", description: "Opens or closes the roof (not used yet)" },
+};

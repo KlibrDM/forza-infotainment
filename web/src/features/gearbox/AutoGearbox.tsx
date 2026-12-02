@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 
-import { GEARBOX_KEYBINDS } from "@/config/keybinds";
 import { ShiftController, sampleFromPacket } from "@/features/gearbox/lib/shiftController";
 import { useGearboxStore } from "@/stores/gearboxStore";
+import { useKeybindsStore } from "@/stores/keybindsStore";
 import { useTelemetryStore } from "@/stores/telemetryStore";
 
 /**
@@ -25,8 +25,9 @@ export function AutoGearbox() {
       const now = performance.now();
       const direction = controller.update(sample, useGearboxStore.getState().driveMode, now);
       if (!direction) return;
-      const key = direction === "up" ? GEARBOX_KEYBINDS.upshift : GEARBOX_KEYBINDS.downshift;
-      if (state.sendToHost({ type: "keyPress", key })) controller.markShifted(sample.gear, now);
+      const { binds } = useKeybindsStore.getState();
+      const key = direction === "up" ? binds.shiftUp : binds.shiftDown;
+      if (state.sendToHost({ type: "keyPress", key })) controller.markShifted(sample.gear, direction, now);
     });
   }, [enabled]);
 

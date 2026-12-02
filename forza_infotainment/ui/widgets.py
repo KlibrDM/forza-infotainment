@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Callable
 
-from PySide6.QtCore import Qt, QTimer, QUrl
-from PySide6.QtGui import QDesktopServices, QGuiApplication
+from PySide6.QtCore import QSize, Qt, QTimer, QUrl
+from PySide6.QtGui import QDesktopServices, QGuiApplication, QResizeEvent
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -88,8 +88,56 @@ class Tile(QFrame):
         self.value.setStyleSheet(f"color:{color};" if color else "")
 
 
+class ElidedLabel(QLabel):
+    """Single-line label that shortens its text with "…" in the middle when it doesn't fit.
+
+    A plain QLabel's minimum width is its whole text, so a long value (such as the web root path of a packaged build)
+    forces the page wider than the window and adds a horizontal scrollbar. This one can shrink: the full text stays
+    available through ``text()`` and the tooltip.
+    """
+
+    MIN_WIDTH = 80
+
+    def __init__(self, text: str = "", obj: str | None = None) -> None:
+        super().__init__()
+        if obj:
+            self.setObjectName(obj)
+        self.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self._full = ""
+        self.setText(text)
+
+    def setText(self, text: str) -> None:
+        self._full = text
+        self.setToolTip(text)
+        self._elide()
+
+    def text(self) -> str:
+        return self._full
+
+    def minimumSizeHint(self) -> QSize:
+        hint = super().minimumSizeHint()
+        return QSize(min(hint.width(), self.MIN_WIDTH), hint.height())
+
+    def sizeHint(self) -> QSize:
+        # Prefer the room for the whole text (layouts grow it when they can), but never require it.
+        hint = super().sizeHint()
+        full = self.fontMetrics().horizontalAdvance(self._full)
+        shown = self.fontMetrics().horizontalAdvance(super().text())
+        return QSize(hint.width() + max(0, full - shown), hint.height())
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self._elide()
+
+    def _elide(self) -> None:
+        width = self.contentsRect().width()
+        shown = self.fontMetrics().elidedText(self._full, Qt.TextElideMode.ElideMiddle, max(0, width))
+        if super().text() != shown:
+            super().setText(shown)
+
+
 class CopyField(QWidget):
-    """Read-only monospace value with Copy (and optional Open) buttons."""
+    """Read-only monospace value with Copy (and optional Open) buttons. Long values are shortened with "…"."""
 
     def __init__(self, caption: str = "", value: str = "", openable: bool = False) -> None:
         super().__init__()
@@ -100,7 +148,8 @@ class CopyField(QWidget):
             cap = label(caption, "Muted")
             cap.setMinimumWidth(110)
             lay.addWidget(cap)
-        self.value = label(value, "Mono")
+        # Elided so long values (paths) never force the page wider than the window; Copy/Open use the full text.
+        self.value = ElidedLabel(value, "Mono")
         self.value.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         lay.addWidget(self.value, 1)
         self.copy_btn = button("Copy", "Ghost", self._copy)

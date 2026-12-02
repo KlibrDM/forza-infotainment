@@ -6,28 +6,32 @@ import { RADIO_STATUS_TEXT } from "@/features/radio/lib/statusText";
 import { cn } from "@/lib/utils";
 import { selectCurrentStation, useRadioStore } from "@/stores/radioStore";
 
-/** Left column of the Media screen: artwork, status, transport and volume. */
+/**
+ * Now playing on the Media screen: artwork, status, transport and volume.
+ * From `lg` it is the tall left column. Below that it sits above the station browser, so it shrinks to one compact
+ * row (and leaves the volume to the dock) to keep room for the lists on short screens.
+ */
 export function NowPlaying() {
   const current = useRadioStore(selectCurrentStation);
   const status = useRadioStore((s) => s.status);
 
   return (
-    <section className="flex shrink-0 flex-col items-center gap-4 rounded-2xl bg-muted/40 p-6 lg:w-72">
-      <StationArt station={current} className="size-40 rounded-2xl text-5xl" />
-      <div className="w-full text-center">
-        <p className="truncate text-xl font-semibold">{current?.name ?? "No station"}</p>
+    <section className="flex shrink-0 items-center gap-4 rounded-2xl bg-muted/40 p-3 lg:w-72 lg:flex-col lg:p-6">
+      <StationArt station={current} className="size-16 rounded-xl text-2xl lg:size-40 lg:rounded-2xl lg:text-5xl" />
+      <div className="min-w-0 flex-1 lg:w-full lg:flex-none lg:text-center">
+        <p className="truncate text-base font-semibold lg:text-xl">{current?.name ?? "No station"}</p>
         <p className="truncate text-sm text-muted-foreground">{current?.genre ?? "Pick a country and a station"}</p>
         {current && (
           <Badge
             variant="secondary"
-            className={cn("mt-2", status === "playing" && "text-success", status === "error" && "text-destructive")}
+            className={cn("mt-1 lg:mt-2", status === "playing" && "text-success", status === "error" && "text-destructive")}
           >
             {RADIO_STATUS_TEXT[status]}
           </Badge>
         )}
       </div>
       <PlaybackControls size="lg" />
-      <VolumeControl className="w-full" />
+      <VolumeControl className="hidden w-full lg:flex" />
     </section>
   );
 }
