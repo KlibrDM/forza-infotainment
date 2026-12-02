@@ -23,7 +23,7 @@ from forza_infotainment import APP_NAME, __version__
 from forza_infotainment.backend import Backend
 from forza_infotainment.config import AppConfig
 from forza_infotainment.netinfo import lan_ips
-from forza_infotainment.ui.pages import GamePage, LogsPage, QtLogHandler, ServerPage
+from forza_infotainment.ui.pages import GamePage, LogsPage, QtLogHandler, QuickStartPage, ServerPage
 from forza_infotainment.ui.theme import C
 from forza_infotainment.ui.widgets import StatusPill, button, label
 
@@ -61,6 +61,7 @@ class MainWindow(QMainWindow):
         lay.setSpacing(0)
         self.setCentralWidget(root)
 
+        self.quick_page = QuickStartPage(config.udp_port, config.http_port, config.udp_autostart)
         self.game_page = GamePage(config.udp_port, config.udp_autostart)
         self.server_page = ServerPage(config.http_port)
         self.logs_page = LogsPage(log_handler)
@@ -68,13 +69,18 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
         lay.addWidget(self._build_sidebar())
         lay.addWidget(self.stack, 1)
-        for page in (self.game_page, self.server_page, self.logs_page):
+        for page in (self.quick_page, self.game_page, self.server_page, self.logs_page):
             self.stack.addWidget(page)
 
         self.game_page.start_requested.connect(self._start_udp)
         self.game_page.stop_requested.connect(self._stop_udp)
         self.game_page.autostart_changed.connect(self._set_autostart)
         self.server_page.restart_requested.connect(self._restart_web)
+        self.quick_page.start_requested.connect(self._start_udp)
+        self.quick_page.stop_requested.connect(self._stop_udp)
+        self.quick_page.autostart_changed.connect(self._set_autostart)
+        self.quick_page.navigate_requested.connect(self._navigate)
+        self.game_page.port_spin.valueChanged.connect(self.quick_page.set_udp_port)
 
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._refresh)
@@ -99,7 +105,7 @@ class MainWindow(QMainWindow):
 
         self._nav = QButtonGroup(self)
         self._nav.setExclusive(True)
-        for idx, text in enumerate(("Game Setup", "Web Server", "Logs")):
+        for idx, text in enumerate(("Quick Start", "Game Setup", "Web Server", "Logs")):
             btn = button(text, "NavButton")
             btn.setCheckable(True)
             btn.setChecked(idx == 0)
@@ -117,17 +123,31 @@ class MainWindow(QMainWindow):
         lay.addWidget(label(f"v{__version__}", "Hint"), 0, Qt.AlignmentFlag.AlignLeft)
         return side
 
+    def _navigate(self, target: str) -> None:
+        """Switch page from an in-page link ("game" or "server")."""
+        page = {"game": self.game_page, "server": self.server_page}.get(target)
+        if page is None:
+            return
+        index = self.stack.indexOf(page)
+        self._nav.button(index).setChecked(True)
+        self.stack.setCurrentIndex(index)
+
     # ------------------------------------------------------------- operations
     def _track(self, name: str, fut: Future[Any]) -> None:
         fut.add_done_callback(lambda f: self._bridge.op_done.emit(name, f.exception()))
 
     def _start_udp(self, port: int) -> None:
         self.game_page.show_error("")
+        self.quick_page.show_error("")
+        self.game_page.set_busy(True)
+        self.quick_page.set_busy(True)
         self.config.udp_port = port
         self._save_config()
         self._track("udp_start", self.backend.start_udp(port))
 
     def _stop_udp(self) -> None:
+        self.game_page.set_busy(True)
+        self.quick_page.set_busy(True)
         self._track("udp_stop", self.backend.stop_udp())
 
     def _restart_web(self, port: int) -> None:
@@ -138,12 +158,20 @@ class MainWindow(QMainWindow):
     def _set_autostart(self, enabled: bool) -> None:
         self.config.udp_autostart = enabled
         self._save_config()
+        # Both Quick Start and Game Setup show this checkbox: keep them in step without re-emitting.
+        self.quick_page.set_autostart(enabled)
+        self.game_page.autostart.blockSignals(True)
+        self.game_page.autostart.setChecked(enabled)
+        self.game_page.autostart.blockSignals(False)
 
     def _on_op_done(self, name: str, error: object) -> None:
         if name.startswith("udp"):
             self.game_page.set_busy(False)
+            self.quick_page.set_busy(False)
             if error is not None:
-                self.game_page.show_error(f"Could not start the listener: {error}. Is another app using this port?")
+                message = f"Could not start the listener: {error}. Is another app using this port?"
+                self.game_page.show_error(message)
+                self.quick_page.show_error(message)
         elif name == "web_restart":
             self.server_page.set_busy(False)
             if error is not None:
@@ -169,6 +197,7 @@ class MainWindow(QMainWindow):
     # ----------------------------------------------------------------- refresh
     def _refresh(self) -> None:
         snap = self.backend.snapshot()
+        self.quick_page.update_snapshot(snap)
         self.game_page.update_snapshot(snap)
         self.server_page.update_snapshot(snap)
         if not snap.udp_running:
@@ -188,6 +217,7 @@ class MainWindow(QMainWindow):
         QThreadPool.globalInstance().start(lambda: self._bridge.network.emit(lan_ips()))
 
     def _on_network(self, ips: list[str]) -> None:
+        self.quick_page.update_network(ips)
         self.game_page.update_network(ips)
         self.server_page.update_network(ips)
 

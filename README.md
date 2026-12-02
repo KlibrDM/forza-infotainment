@@ -50,6 +50,10 @@ cd web && npm install && npm run build
 .venv\Scripts\python -m forza_infotainment
 ```
 
+The desktop app opens on **Quick Start**: the game's Data Out values with a button to start the telemetry
+listener, and the dashboard addresses (this PC and, for a phone or tablet, the network address) with a button to
+open it. **Game Setup**, **Web Server** and **Logs** have the details.
+
 > **pip fails with `CERTIFICATE_VERIFY_FAILED`?** Your network inspects TLS (antivirus, corporate proxy).
 > Add `--use-feature=truststore` to the `pip install` command so pip uses the Windows certificate store.
 
@@ -234,7 +238,7 @@ forza_infotainment/
   server/
     hub.py            WebSocket fan-out with rate limiting
     web.py            aiohttp: static web app, /ws, /api/status
-  ui/                 PySide6 desktop UI (Game Setup, Web Server, Logs)
+  ui/                 PySide6 desktop UI (Quick Start, Game Setup, Web Server, Logs)
 web/                      React infotainment screen (Vite, see web/README.md)
 tests/                    pytest suite
 tools/
