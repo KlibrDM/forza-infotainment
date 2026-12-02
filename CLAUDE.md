@@ -112,7 +112,7 @@ src/features/<x>/ feature code: components/, hooks/, lib/ local to the feature
 - **Screens** are registered in `features/screens/registry.ts` (lazy-loaded) with an id from `screenIds.ts` and a
   `coverage`: `"map"` (over the map) or `"map-and-details"` (Settings). The gear rail and dock always stay visible.
   Dock entries are data in `features/menu/menuItems.ts` (`type: "screen"` or `type: "action"`).
-- **Persisted stores** (`settings`, `radio`, `map-calibration`, `gearbox`) use `persist` with a `name` (`fi.*`), a `version`,
+- **Persisted stores** (`settings`, `radio`, `map-calibration`, `gearbox`, `keybinds`, `ui`) use `persist` with a `name` (`fi.*`), a `version`,
   and `partialize`. Never persist functions or play state. Bump `version` (and migrate) when the shape changes.
 - **UI components:** add primitives with `npx shadcn@latest add <name>`, which generates into `src/components/ui`.
   Class merging uses the `cn` package (`@/lib/utils`), not clsx/tailwind-merge. Use theme tokens

@@ -8,7 +8,9 @@ import { CalibrationPanel } from "@/features/map/components/CalibrationPanel";
 import { CarCentricFrame } from "@/features/map/components/CarCentricFrame";
 import { LiveMap } from "@/features/map/components/LiveMap";
 import { MapControls } from "@/features/map/components/MapControls";
+import { NoDataOverlay } from "@/features/map/components/NoDataOverlay";
 import { useMapProjection } from "@/features/map/hooks/useMapProjection";
+import { useGameFeed } from "@/features/telemetry/useGameFeed";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useUiStore } from "@/stores/uiStore";
 
@@ -20,6 +22,7 @@ export function MapPanel() {
   const [map, setMap] = useState<L.Map | null>(null);
   const [imageMissing, setImageMissing] = useState(false);
   const calibrating = mapMode === "calibrate";
+  const feed = useGameFeed();
   const viewMode = useSettingsStore((s) => s.mapViewMode);
   // Calibration needs the plain north-up map.
   const carView = viewMode === "car" && !calibrating;
@@ -71,6 +74,10 @@ export function MapPanel() {
       )}
 
       {calibrating && <CalibrationPanel projection={projection} />}
+
+      {/* The map stays mounted underneath (zoom, trail and follow survive). Calibration keeps the map visible so
+          existing pins can still be reviewed and edited without the game running. */}
+      {feed !== "live" && !calibrating && <NoDataOverlay feed={feed} />}
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import socket
 import sys
 import time
@@ -15,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 from forza_infotainment.backend import Backend  # noqa: E402
 from forza_infotainment.config import AppConfig  # noqa: E402
 from forza_infotainment.keyboard import normalize_key  # noqa: E402
+from forza_infotainment.server.hub import describe_client_message  # noqa: E402
 from simulate_forza import build_packet  # noqa: E402
 
 
@@ -151,7 +153,8 @@ def test_websocket_rejects_cross_origin(backend: Backend):
     run(go())
 
 
-def test_websocket_relays_allowed_key_presses(backend: Backend):
+def test_websocket_relays_allowed_key_presses(backend: Backend, caplog: pytest.LogCaptureFixture):
+    caplog.set_level(logging.INFO, logger="forza_infotainment.server.hub")
     keyboard = backend.keyboard
     assert isinstance(keyboard, FakeKeyboard)
     url = f"ws://127.0.0.1:{backend.config.http_port}/ws"
@@ -172,6 +175,18 @@ def test_websocket_relays_allowed_key_presses(backend: Backend):
 
     run(go())
     assert keyboard.pressed == ["e", "q"]
+    # Every message from the web app is logged, including the ones that are ignored.
+    logged = [r.getMessage() for r in caplog.records if r.getMessage().startswith("WebSocket message from")]
+    assert any(m.endswith('{"type":"keyPress","key":"E"}') for m in logged)
+    assert any(m.endswith('{"type":"keyPress","key":"enter"}') for m in logged)
+    assert any(m.endswith('{"type":"ping"}') for m in logged)
+
+
+def test_describe_client_message_is_one_safe_line():
+    assert describe_client_message({"type": "keyPress", "key": "e"}) == '{"type":"keyPress","key":"e"}'
+    sneaky = describe_client_message({"type": "x\nFAKE LOG LINE", "k": "é"})
+    assert "\n" not in sneaky and sneaky.isascii()
+    assert len(describe_client_message({"type": "x" * 1000})) == 200
 
 
 def test_normalize_key():

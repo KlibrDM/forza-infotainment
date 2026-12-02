@@ -12,6 +12,7 @@ Protocol (all messages are JSON text frames)::
       {"type": "ping"}
       {"type": "keyPress", "key": "e"}                 # relayed as a simulated key press
 
+Every client message is logged at INFO (one escaped, length-capped line; see ``describe_client_message``).
 Key presses are relayed as-is (the web app's auto gearbox decides when to shift); only
 the keys in ``keyboard.ALLOWED_KEYS`` are accepted, and a key already held is not re-pressed.
 
@@ -39,6 +40,20 @@ SEND_TIMEOUT_S = 2.0
 
 def _dumps(obj: Any) -> str:
     return json.dumps(obj, separators=(",", ":"), allow_nan=False)
+
+
+LOGGED_MESSAGE_MAX_CHARS = 200
+
+
+def describe_client_message(msg: dict[str, Any]) -> str:
+    """A client message as one log-safe line: compact JSON, ASCII-escaped (no raw newlines), length-capped.
+
+    Messages come from any LAN client, so they are never logged verbatim.
+    """
+    text = json.dumps(msg, separators=(",", ":"), ensure_ascii=True, default=str)
+    if len(text) > LOGGED_MESSAGE_MAX_CHARS:
+        text = text[: LOGGED_MESSAGE_MAX_CHARS - 3] + "..."
+    return text
 
 
 _DEFAULT_PORTS = {"http": 80, "https": 443}
@@ -167,7 +182,7 @@ class TelemetryHub:
                 await ws.send_str(_dumps({"type": "telemetry", "seq": self._seq, "data": self._latest}))
             async for msg in ws:
                 if msg.type == WSMsgType.TEXT:
-                    await self._on_client_message(ws, msg.data)
+                    await self._on_client_message(ws, msg.data, peer)
                 elif msg.type == WSMsgType.ERROR:
                     log.debug("WebSocket error from %s: %s", peer, ws.exception())
         except (ConnectionResetError, asyncio.CancelledError):
@@ -177,13 +192,15 @@ class TelemetryHub:
             log.info("WebSocket client %s disconnected (%d total)", peer, len(self._clients))
         return ws
 
-    async def _on_client_message(self, ws: web.WebSocketResponse, raw: str) -> None:
+    async def _on_client_message(self, ws: web.WebSocketResponse, raw: str, peer: str = "?") -> None:
         try:
             msg = json.loads(raw)
         except ValueError:
-            return
+            msg = None
         if not isinstance(msg, dict):
+            log.info("WebSocket message from %s ignored (not a JSON object): %.80r", peer, raw)
             return
+        log.info("WebSocket message from %s: %s", peer, describe_client_message(msg))
         if msg.get("type") == "ping":
             await ws.send_str(_dumps({"type": "pong"}))
         elif msg.get("type") == "keyPress":

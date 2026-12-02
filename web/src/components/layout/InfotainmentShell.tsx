@@ -24,8 +24,10 @@ export function InfotainmentShell() {
     <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
       <GearRail />
       <div className="flex min-w-0 flex-1 flex-col">
+        {/* `isolate`: the map (Leaflet panes up to z-1000) and screens (z-1100) stack inside <main> only, so
+            body-portaled popups such as the dock tooltips (z-50) still render above them. */}
         <main
-          className="relative flex min-h-0 flex-1 gap-2 p-2 pb-0"
+          className="relative isolate flex min-h-0 flex-1 gap-2 p-2 pb-0"
           style={{ "--details-w": "clamp(300px, 31vw, 440px)" } as React.CSSProperties}
         >
           <section aria-label="Vehicle details" className="w-(--details-w) shrink-0 overflow-hidden">

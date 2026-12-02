@@ -66,16 +66,18 @@ Below 15 km/h, with live telemetry, drag the knob into **[R]** or **[D]** to cha
 The logic is in `features/gearbox/lib/gearChange.ts` (+ tests). At these speeds the auto gearbox's RPM rules don't
 shift, so the two don't fight.
 
-**Vehicle details panel:** clock and link status, speed / gear / RPM, the car's class and PI, and a top-down car whose
-front wheels turn with the steering input (`features/vehicle/lib/steering.ts`; Forza only reports the input, so the
+**Vehicle details panel:** clock and link status, speed / RPM (the gear is in the gear rail), the car's class and PI, and a top-down car (it fills the
+height left in the panel, minus 2rem above and below, without stretching, and is hidden when it would be under
+120 px tall, e.g. on phones). On screens up to 480 px tall (phones; the `short:` variant in `index.css`) the
+class / PI row is hidden and the speed readout is smaller and padded whose front wheels turn with the steering input (`features/vehicle/lib/steering.ts`; Forza only reports the input, so the
 drawn lock of ±30° is a display choice, not the real wheel angle). The radio **mini player** (station, status, previous /
 play-pause / next; tap the station to open the Media screen) is pinned to the bottom of the panel.
 
 **Auto gearbox:** the **AUTO** button at the top of the gear rail turns it on; **Comfort / Dynamic / Sport** above the
 mini player picks the shift points (default Dynamic). Both are remembered (`fi.gearbox` in localStorage). The
 headless `AutoGearbox` (mounted in `App.tsx`) checks each telemetry update and sends `{"type":"keyPress","key":...}`
-over the WebSocket; the host only presses the key. Keys are in `src/config/keybinds.ts` (E up, Q down; the game must
-use manual transmission with these binds). Rules (`features/gearbox/lib/`):
+over the WebSocket; the host only presses the key. Keys come from **Settings → Keybinds** (`keybindsStore`, `fi.keybinds`;
+defaults E up, Q down in `src/config/keybinds.ts`; the game must use manual transmission with the same binds). Rules (`features/gearbox/lib/`):
 
 | Mode    | Shift up                     | Shift down                                     |
 | ------- | ---------------------------- | ---------------------------------------------- |
@@ -102,6 +104,17 @@ cutting power while drifting). Forza reports wheel rotation in rad/s and has no 
 radius is learned while the car drives straight with grip (`traction.ts`, reset on car change); until then the
 slowest wheel stands in for the car's speed.
 
+**Top gear:** Forza doesn't report how many gears a car has, so after **3 upshifts in a row from the same gear that
+don't change the gear**, that gear is taken as the car's top gear and no more upshifts are requested from it
+(`topGear.ts`). The limit is forgotten when the car changes, when telemetry shows a higher gear (for example after
+shifting up by hand), or when AUTO is turned off and on again. Downshifts are not affected. Missed key presses (game
+not focused) count as failures too, so if the gearbox stops upshifting early, toggle AUTO to reset it.
+
+**Keybinds** (Settings → Keybinds): the keys the host presses in the game. **Shift up** (default E) and **Shift
+down** (default Q) are used by the auto gearbox and the gear selector; **Toggle convertible** (default G) is stored but
+not used yet. Tap a box and type a letter or digit (the only keys the host relays); actions sharing a key are flagged,
+and **Reset to defaults** restores E / Q / G. Remembered in `fi.keybinds`; validation in `src/lib/keybinds.ts`.
+
 **Dock volume:** the right end of the dock has the radio volume: **volume down** and **volume up** buttons (5% per
 press, `features/radio/lib/volume.ts`) and a slider you can drag. Changing the volume unmutes.
 
@@ -110,8 +123,18 @@ clutch, handbrake, steering), **Engine** (RPM, power, torque, boost, fuel), **Ty
 combined slip, suspension travel per wheel), **Motion** (speed, lateral/longitudinal/vertical g, pitch, roll,
 altitude, distance) and **Session** (position, lap, lap and race times). The **split view** button in its header puts
 the screen next to the map instead of over it: the map keeps half of its column and stays usable, and the vehicle
-panel stays visible. The choice is remembered until the page reloads. A screen opts in with `splittable: true` in
-`features/screens/registry.ts`.
+panel stays visible. A screen opts in with `splittable: true` in `features/screens/registry.ts`.
+
+**Restored after a refresh:** the open dock screen and the split view choice are remembered (`uiStore`, `fi.ui` in
+localStorage), so reloading the page reopens the same screen in the same layout. An unknown screen id (for example
+after an update renames one) opens nothing; see `features/screens/lib/screenLayout.ts`. Map calibration mode is not
+remembered: a reload always returns to the normal map.
+
+**No data cover:** while the game isn't sending live data (no packets for 2 s, host offline, listener stopped, or
+the game paused / in a menu, i.e. `isRaceOn` is false), the map is covered by a gray screen with a satellite-dish
+icon and a short hint. The map stays loaded underneath, and dock screens still open over it. Calibration mode is not
+covered, so pins can be edited without the game running. Logic in `features/telemetry/lib/gameFeed.ts`; FH6 is
+assumed to report pauses through `isRaceOn` like FH4/FH5.
 
 **Map views** (top-right buttons on the map): the default north-up map, or a **car view** (navigation icon) where the
 map rotates around the car so it always points up, the car sits near the bottom of the map, and the map is tilted in
@@ -131,16 +154,17 @@ src/
   stores/              Zustand stores
     telemetryStore     live data from the WebSocket (packet, status, trail)
     settingsStore      persisted user preferences
-    uiStore            active screen, map mode, split view
+    uiStore            active screen, map mode, split view (screen + split persisted)
     radioStore         country, station, play intent, volume (persisted)
     gearboxStore       drive mode, auto gearbox on/off (persisted)
+    keybindsStore      keys for shift up / down and convertible (persisted)
     mapCalibrationStore  per-map calibration points (persisted)
   lib/
     telemetry/         framework-agnostic WebSocket client (reconnect, ping)
     map/calibration.ts world→image transform math (+ tests)
     radio/             radio-browser.info response mapping and country search (+ tests)
     format.ts          units, lap times (dayjs)
-  config/              env/endpoints, map image, radio-browser.info mirrors, gearbox keybinds
+  config/              env/endpoints, map image, radio-browser.info mirrors, default keybinds
   components/
     ui/                shadcn/ui primitives (add more: npx shadcn@latest add <name>)
     layout/            InfotainmentShell, GearRail, Dock
@@ -193,7 +217,10 @@ needs internet access for the radio.
 - **Media screen:** with no country chosen yet it opens on the **country list** (searchable). Pick a country to see
   its **top 20 stations by votes**; **‹ Countries** goes back to the list. The country and the selected station are
   remembered (`fi.radio` in localStorage), so the next visit opens straight on that country's stations and the
-  station can be played again right away, even from the mini player in the vehicle panel.
+  station can be played again right away, even from the mini player in the vehicle panel. On wide screens (`lg`,
+  1024 px+) now playing is a tall column beside the lists; below that it is one compact row above them (the volume is
+  left to the dock), and the lists keep at least 256 px of height, so on phones the screen scrolls instead of hiding
+  them.
 - **Playback** uses the station's `url_resolved` stream URL from the API in an `<audio>` element. Previous/next step
   through the list the station was picked from. Some streams (HLS on some browsers, or `http://` streams when the
   app itself is served over `https://`) may not play; the player then shows an error toast.

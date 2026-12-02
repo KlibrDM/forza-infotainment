@@ -81,7 +81,8 @@ The dashboard's **AUTO** button (top of the gear rail) shifts for you: it watche
 press the game's shift keys, which the app simulates on this PC. To use it:
 
 - Set the game's transmission to **Manual**, so the game doesn't shift on its own.
-- Keep the default keyboard binds **E** (shift up) and **Q** (shift down). They are hard-coded in the web app for now.
+- Match the dashboard's keybinds to the game's: defaults **E** (shift up) and **Q** (shift down). Change them in the
+  dashboard under **Settings → Keybinds** (letters and digits only).
 - Run the host app on the same Windows PC as the game, with the game window focused. Simulated keys go to whichever
   window has focus. If the game runs as administrator, run the host app as administrator too, or Windows blocks the
   key presses.
@@ -147,6 +148,9 @@ open the dashboard itself; that is by design.
 | `keyPress` | `{key}`: press and release one key (`a`-`z`, `0`-`9`); ignored while that key is held |
 
 `status.input.keyRelay` is `true` when the host can simulate key presses (Windows).
+
+Every client message is logged at `INFO` (Logs page and log file), as one escaped line capped at 200 characters.
+The web app pings every 15 s, so expect one `ping` line per connected screen at that rate.
 
 `data` contains every raw Forza field in camelCase (`currentEngineRpm`, `speed` in m/s, `tireTempFrontLeft`
 in °F, `accel` 0-255, ...) plus a `derived` block with dashboard-ready values: `speedKmh`, `speedMph`,

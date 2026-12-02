@@ -5,6 +5,7 @@ import {
   type DriveMode,
   type ShiftDirection,
 } from "@/features/gearbox/lib/shiftRules";
+import { TopGearTracker } from "@/features/gearbox/lib/topGear";
 import { WheelRadiusEstimator, hasTraction, type WheelSample } from "@/features/gearbox/lib/traction";
 import { WHEELS, type TelemetryPacket } from "@/types/telemetry";
 
@@ -13,7 +14,7 @@ export const MIN_SHIFT_INTERVAL_MS = 300;
 /**
  * After a shift request, wait for telemetry to show the new gear before asking again, so a slow
  * shift isn't requested twice. Gives up after this long (the key press was missed or the car is
- * already in top gear).
+ * already in top gear) and may ask again; repeated failed upshifts stop for good (see `topGear.ts`).
  */
 export const SHIFT_CONFIRM_TIMEOUT_MS = 1000;
 /** Below this speed (m/s) the car counts as stopped and gears are left alone. */
@@ -79,29 +80,47 @@ export function decideShift(
 export class ShiftController {
   private readonly wheels = new WheelRadiusEstimator();
   private readonly dynamic = new DynamicLatch();
+  private readonly topGear = new TopGearTracker();
   private lastShiftAt = Number.NEGATIVE_INFINITY;
-  private pending: { fromGear: number; at: number } | null = null;
+  private pending: { fromGear: number; direction: ShiftDirection; at: number } | null = null;
+
+  /** The learned top gear of the current car (upshifts from it stopped working), or null while unknown. */
+  get learnedTopGear(): number | null {
+    return this.topGear.topGear;
+  }
 
   /** The shift to request now, or null. Call `markShifted` once the request has been sent. */
   update(sample: ShiftSample, mode: DriveMode, now: number): ShiftDirection | null {
     this.wheels.update(sample);
+    this.topGear.observe(sample.carOrdinal, sample.gear);
     // Tracked in every mode, so switching to Dynamic starts from the driver's recent throttle.
     const dynamicSporty = this.dynamic.update(sample.throttle, now);
-    if (this.pending && (sample.gear !== this.pending.fromGear || now - this.pending.at >= SHIFT_CONFIRM_TIMEOUT_MS)) {
-      this.pending = null;
+    if (this.pending) {
+      const { fromGear, direction, at } = this.pending;
+      if (sample.gear !== fromGear) {
+        if (direction === "up") this.topGear.upshiftSucceeded(fromGear);
+        this.pending = null;
+      } else if (now - at >= SHIFT_CONFIRM_TIMEOUT_MS) {
+        // Key press missed, or there is no higher gear. Repeated failures from one gear mark it as the top gear.
+        if (direction === "up") this.topGear.upshiftFailed(fromGear);
+        this.pending = null;
+      }
     }
     if (this.pending || now - this.lastShiftAt < MIN_SHIFT_INTERVAL_MS) return null;
-    return decideShift(sample, mode, this.wheels.radii, dynamicSporty);
+    const direction = decideShift(sample, mode, this.wheels.radii, dynamicSporty);
+    if (direction === "up" && !this.topGear.canUpshiftFrom(sample.gear)) return null;
+    return direction;
   }
 
-  markShifted(fromGear: number, now: number): void {
+  markShifted(fromGear: number, direction: ShiftDirection, now: number): void {
     this.lastShiftAt = now;
-    this.pending = { fromGear, at: now };
+    this.pending = { fromGear, direction, at: now };
   }
 
   reset(): void {
     this.wheels.reset();
     this.dynamic.reset();
+    this.topGear.reset();
     this.lastShiftAt = Number.NEGATIVE_INFINITY;
     this.pending = null;
   }

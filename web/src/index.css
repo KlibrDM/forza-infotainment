@@ -4,6 +4,8 @@
 @import "@fontsource-variable/geist";
 
 @custom-variant dark (&:is(.dark *));
+/* Short screens (phones in landscape): `short:` trims the vehicle panel. Small 600 px tablets don't count. */
+@custom-variant short (@media (max-height: 480px));
 
 @theme inline {
     --font-heading: var(--font-sans);
