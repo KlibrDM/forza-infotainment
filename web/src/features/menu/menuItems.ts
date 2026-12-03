@@ -9,6 +9,7 @@ import {
   Phone,
   Radio,
   Settings,
+  Timer,
   type LucideIcon,
 } from "lucide-react";
 
@@ -28,6 +29,7 @@ export const DOCK_ITEMS: MenuItem[] = [
   { id: "media", label: "Media", icon: Radio, type: "screen", screen: "media" },
   { id: "vehicle", label: "Vehicle", icon: CarFront, type: "screen", screen: "vehicle" },
   { id: "stats", label: "Live stats", icon: Activity, type: "screen", screen: "stats" },
+  { id: "dragy", label: "Dragy", icon: Timer, type: "screen", screen: "dragy" },
   { id: "phone", label: "Phone", icon: Phone, type: "screen", screen: "phone" },
   { id: "calendar", label: "Calendar", icon: CalendarDays, type: "screen", screen: "calendar" },
   { id: "camera", label: "Camera", icon: Camera, type: "screen", screen: "camera" },

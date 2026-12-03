@@ -1,4 +1,15 @@
-import { Activity, CalendarDays, Camera, CarFront, LayoutGrid, Phone, Radio, Settings, type LucideIcon } from "lucide-react";
+import {
+  Activity,
+  CalendarDays,
+  Camera,
+  CarFront,
+  LayoutGrid,
+  Phone,
+  Radio,
+  Settings,
+  Timer,
+  type LucideIcon,
+} from "lucide-react";
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 
 import type { ScreenCoverage, ScreenId } from "@/features/screens/screenIds";
@@ -24,6 +35,13 @@ export const SCREENS: Record<ScreenId, ScreenDefinition> = {
     coverage: "map",
     splittable: true,
     component: lazy(() => import("@/features/stats/StatsScreen").then((m) => ({ default: m.StatsScreen }))),
+  },
+  dragy: {
+    title: "Dragy",
+    icon: Timer,
+    coverage: "map",
+    splittable: true,
+    component: lazy(() => import("@/features/dragy/DragyScreen").then((m) => ({ default: m.DragyScreen }))),
   },
   media: {
     title: "Media",

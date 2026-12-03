@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 
 import { resolveWsUrl } from "@/config/env";
+import { publishTelemetryPacket } from "@/lib/telemetry/packetListeners";
 import { TelemetryClient } from "@/lib/telemetry/telemetryClient";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useTelemetryStore } from "@/stores/telemetryStore";
@@ -10,6 +11,7 @@ import type { TelemetryPacket } from "@/types/telemetry";
  * Owns the WebSocket to the Python app and feeds the telemetry store.
  * Packets arrive at up to 60 Hz; they are coalesced to one store update per
  * animation frame so React never renders faster than the display.
+ * Headless services that need every packet (the Dragy timer) get them uncoalesced via `onTelemetryPacket`.
  * It also lends the socket to the store (`sendToHost`) for client -> host messages.
  */
 export function TelemetryConnection() {
@@ -37,6 +39,7 @@ export function TelemetryConnection() {
             store.setStatus(message.status);
             break;
           case "telemetry":
+            publishTelemetryPacket(message.data);
             pending = { packet: message.data, seq: message.seq };
             if (!frame) frame = requestAnimationFrame(flush);
             break;

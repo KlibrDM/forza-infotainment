@@ -27,5 +27,8 @@ forza-infotainment = "forza_infotainment.app:main"
 [tool.setuptools.packages.find]
 include = ["forza_infotainment*"]
 
+[tool.setuptools.package-data]
+forza_infotainment = ["data/*.json", "data/*.txt"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

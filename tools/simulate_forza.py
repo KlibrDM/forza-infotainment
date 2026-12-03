@@ -2,6 +2,7 @@
 
     python tools/simulate_forza.py                 # 60 Hz to 127.0.0.1:5300
     python tools/simulate_forza.py --port 5300 --rate 60 --seconds 30
+    python tools/simulate_forza.py --drag          # drag runs: stop, launch, top speed, brake (for the Dragy screen)
 """
 
 from __future__ import annotations
@@ -18,13 +19,36 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from forza_infotainment.telemetry.packet import FORMATS  # noqa: E402
 
 
-def build_packet(t: float, fmt_name: str = "fh_dash") -> bytes:
+DRAG_CYCLE_S = 30.0
+
+
+def drag_speed(t: float) -> float:
+    """Speed (m/s) for --drag: 4 s stopped, 20 s launch towards ~80 m/s, 4 s braking, 2 s stopped.
+
+    Each run is a little different (top speed and acceleration vary), so some runs set records and some don't.
+    """
+    run, x = divmod(t, DRAG_CYCLE_S)
+    v_max = 85.0 + 4.0 * math.sin(run * 1.7)
+    tau = 7.5 - 0.6 * math.cos(run * 2.3)
+    if x < 4.0:
+        return 0.0
+    if x < 24.0:
+        return v_max * (1 - math.exp(-(x - 4.0) / tau))
+    v_end = v_max * (1 - math.exp(-20.0 / tau))
+    return max(0.0, v_end * (1 - (x - 24.0) / 4.0))
+
+
+def build_packet(t: float, fmt_name: str = "fh_dash", drag: bool = False) -> bytes:
     fmt = FORMATS[fmt_name]
-    phase = (math.sin(t * 0.4) + 1) / 2  # 0..1 accelerate/brake cycle
+    if drag:
+        speed = drag_speed(t)
+        phase = min(1.0, speed / 85.0)
+    else:
+        phase = (math.sin(t * 0.4) + 1) / 2  # 0..1 accelerate/brake cycle
+        speed = 5 + phase * 70  # m/s
     max_rpm, idle = 8000.0, 900.0
     gear = 1 + min(5, int(phase * 6))
     rpm = idle + (max_rpm - idle) * ((phase * 6) % 1.0) * 0.85 + 400
-    speed = 5 + phase * 70  # m/s
     # Drive counter-clockwise around a 1.5 km circle (world X/Z plane).
     # Forza forward vector is (sin(yaw), cos(yaw)), so yaw = atan2(vx, vz) = -theta.
     radius, theta = 1500.0, t * 0.03
@@ -57,7 +81,7 @@ def build_packet(t: float, fmt_name: str = "fh_dash") -> bytes:
         gear=gear,
         steer=int(80 * math.sin(t * 1.3)),
         carOrdinal=3001,
-        carClass=4,
+        carClass=5,  # S2, matching PI 850 in FH6
         carPerformanceIndex=850,
         drivetrainType=2,
         numCylinders=8,
@@ -75,6 +99,7 @@ def main() -> int:
     ap.add_argument("--rate", type=float, default=60.0, help="packets per second")
     ap.add_argument("--seconds", type=float, default=0, help="stop after N seconds (0 = forever)")
     ap.add_argument("--format", default="fh_dash", choices=sorted(FORMATS))
+    ap.add_argument("--drag", action="store_true", help="drag runs from a standstill instead of cruising")
     args = ap.parse_args()
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -87,7 +112,7 @@ def main() -> int:
             t = time.perf_counter() - start
             if args.seconds and t >= args.seconds:
                 break
-            sock.sendto(build_packet(t, args.format), (args.host, args.port))
+            sock.sendto(build_packet(t, args.format, args.drag), (args.host, args.port))
             sent += 1
             time.sleep(max(0.0, start + sent * interval - time.perf_counter()))
     except KeyboardInterrupt:

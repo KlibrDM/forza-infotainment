@@ -6,6 +6,7 @@ export const queryKeys = {
   },
   cars: {
     all: ["cars"] as const,
+    detail: (ordinal: number) => [...queryKeys.cars.all, "detail", ordinal] as const,
   },
   radio: {
     all: ["radio"] as const,
@@ -16,4 +17,5 @@ export const queryKeys = {
 
 export const mutationKeys = {
   registerCar: ["cars", "register"] as const,
+  saveCarStats: ["cars", "stats", "save"] as const,
 };

@@ -6,6 +6,7 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QCheckBox, QGridLayout, QHBoxLayout, QSpinBox, QWidget
 
 from forza_infotainment.backend import Snapshot
+from forza_infotainment.storage.service import iso_to_local
 from forza_infotainment.ui.theme import C
 from forza_infotainment.ui.widgets import Callout, Card, CopyField, Page, Step, StatusPill, Tile, button, label
 
@@ -14,8 +15,10 @@ class GamePage(Page):
     start_requested = Signal(int)  # UDP port
     stop_requested = Signal()
     autostart_changed = Signal(bool)
+    car_list_refresh_requested = Signal()
+    car_list_auto_update_changed = Signal(bool)
 
-    def __init__(self, udp_port: int, autostart: bool) -> None:
+    def __init__(self, udp_port: int, autostart: bool, car_list_auto_update: bool = True) -> None:
         super().__init__(
             "Game Setup",
             "Point Forza Horizon 6's Data Out feature at this PC, then start the telemetry listener.",
@@ -25,6 +28,7 @@ class GamePage(Page):
         self._build_instructions(udp_port)
         self._build_listener(udp_port, autostart)
         self._build_preview()
+        self._build_car_db(car_list_auto_update)
         self.finish()
 
     # ----------------------------------------------------------------- layout
@@ -118,9 +122,56 @@ class GamePage(Page):
         for i, t in enumerate((self.p_speed, self.p_rpm, self.p_gear, self.p_car)):
             grid.addWidget(t, 0, i)
         card.body.addLayout(grid)
+        # Only shown while there is no data; hidden once packets arrive.
         self.p_state = label("Waiting for data...", "Hint")
         card.body.addWidget(self.p_state)
         self.content.addWidget(card)
+
+    def _build_car_db(self, auto_update: bool) -> None:
+        card = Card(
+            "Car database",
+            "Names for the car ordinals Forza sends, and your records per car (such as top speed), "
+            "stored on this PC.",
+        )
+        grid = QGridLayout()
+        grid.setSpacing(10)
+        self.c_count = Tile("Cars known")
+        self.c_source = Tile("Car list")
+        self.c_updated = Tile("List last changed")
+        self.c_checked = Tile("Last update check")
+        for i, t in enumerate((self.c_count, self.c_source, self.c_updated, self.c_checked)):
+            grid.addWidget(t, 0, i)
+        card.body.addLayout(grid)
+
+        row = QHBoxLayout()
+        row.setSpacing(12)
+        self.car_auto = QCheckBox("Check for new cars once a week (downloads the community car list from GitHub)")
+        self.car_auto.setChecked(auto_update)
+        self.car_auto.toggled.connect(self.car_list_auto_update_changed.emit)
+        row.addWidget(self.car_auto, 1)
+        self.car_check_btn = button("Check now", None, self.car_list_refresh_requested.emit)
+        self.car_check_btn.setMinimumWidth(130)
+        row.addWidget(self.car_check_btn)
+        card.body.addLayout(row)
+
+        # Result of "Check now" or a database error. Hidden while empty, so it adds no gap.
+        self.car_msg = label("", "Hint", wrap=True)
+        self.car_msg.hide()
+        card.body.addWidget(self.car_msg)
+        card.body.addWidget(
+            label(
+                "The car list is community-maintained (MIT licence, see the README) and not an official Forza "
+                "source, so a few names may be missing or wrong until it is updated.",
+                "Hint",
+                wrap=True,
+            )
+        )
+        self.content.addWidget(card)
+
+    def show_car_list_result(self, text: str, ok: bool) -> None:
+        self.car_msg.setText(text)
+        self.car_msg.setStyleSheet("" if ok else f"color:{C.ERR};")
+        self.car_msg.setVisible(bool(text))
 
     # ---------------------------------------------------------------- actions
     def _on_toggle(self) -> None:
@@ -175,18 +226,33 @@ class GamePage(Page):
         self.t_source.set(s.udp_last_sender.split(":")[0] if s.udp_last_sender else "-")
         self.t_format.set(f"{s.udp_last_format} ({s.udp_last_size} B)" if s.udp_last_format else "-")
 
+        self._update_car_db(s)
+
         p = s.latest if s.udp_receiving else None
         if p is None:
             for t in (self.p_speed, self.p_rpm, self.p_gear, self.p_car):
                 t.set("-")
             self.p_state.setText("Waiting for data..." if s.udp_running else "Listener is stopped.")
+            self.p_state.show()
             return
+        self.p_state.hide()
         d = p.get("derived", {})
         self.p_speed.set(f"{d.get('speedKmh', 0):.0f}")
         self.p_rpm.set(f"{p.get('currentEngineRpm', 0):,.0f}")
         self.p_gear.set(str(d.get("gear", "-")))
         self.p_car.set(f"{d.get('carClass', '-')} {p.get('carPerformanceIndex', '')}")
-        self.p_state.setText(
-            "In race / free roam" if p.get("isRaceOn") else "Game paused or in menus (isRaceOn = false)"
-        )
+
+    def _update_car_db(self, s: Snapshot) -> None:
+        self.car_check_btn.setEnabled(s.cars_available and not s.car_list_updating)
+        self.car_check_btn.setText("Checking..." if s.car_list_updating else "Check now")
+        if not s.cars_available:
+            for t in (self.c_count, self.c_source, self.c_updated, self.c_checked):
+                t.set("-")
+            if s.car_db_error:
+                self.show_car_list_result(s.car_db_error, ok=False)
+            return
+        self.c_count.set(f"{s.car_count:,}")
+        self.c_source.set({"remote": "Downloaded", "bundled": "Shipped with app"}.get(s.car_list_source, "-"))
+        self.c_updated.set(iso_to_local(s.car_list_updated_at) if s.car_list_updated_at else "-")
+        self.c_checked.set(iso_to_local(s.car_list_checked_at) if s.car_list_checked_at else "Never")
 

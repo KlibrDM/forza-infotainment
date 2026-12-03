@@ -7,7 +7,13 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
-from forza_infotainment.telemetry.packet import FORMATS, PacketError, decode, detect_format  # noqa: E402
+from forza_infotainment.telemetry.packet import (  # noqa: E402
+    FORMATS,
+    PacketError,
+    class_from_pi,
+    decode,
+    detect_format,
+)
 from simulate_forza import build_packet  # noqa: E402
 
 
@@ -30,7 +36,7 @@ def test_horizon_packet_roundtrip():
     assert p["isRaceOn"] is True
     assert p["engineMaxRpm"] == 8000.0
     assert p["carPerformanceIndex"] == 850
-    assert p["derived"]["carClass"] == "S1"
+    assert p["derived"]["carClass"] == "S2"  # PI 850 (FH6 ranges)
     assert p["derived"]["drivetrain"] == "AWD"
     assert p["derived"]["speedKmh"] == pytest.approx(p["speed"] * 3.6, abs=0.01)
     assert p["derived"]["gear"] in {"1", "2", "3", "4", "5", "6"}
@@ -78,3 +84,11 @@ def test_non_finite_floats_are_sanitized():
     p = decode(bytes(data))
     assert p["engineMaxRpm"] == 0.0
     assert p["derived"]["rpmRatio"] == 0.0
+
+
+def test_car_class_comes_from_the_pi():
+    cases = {1: "D", 400: "D", 401: "C", 500: "C", 501: "B", 600: "B", 601: "A", 700: "A", 701: "S1", 800: "S1"}
+    cases.update({801: "S2", 900: "S2", 901: "R", 998: "R", 999: "X"})
+    for pi, cls in cases.items():
+        assert class_from_pi(pi) == cls, pi
+    assert class_from_pi(0) is None and class_from_pi(1000) is None

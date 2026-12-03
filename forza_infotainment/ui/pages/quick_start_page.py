@@ -22,6 +22,8 @@ def _link(text: str, target: str) -> QLabel:
     lbl = QLabel(f'<a href="{target}" style="color:{C.ACCENT}; text-decoration:none;">{text}&nbsp;&rarr;</a>')
     lbl.setObjectName("QuickLink")
     lbl.setTextFormat(Qt.TextFormat.RichText)
+    # Break onto more lines in narrow windows instead of forcing the card wider (&nbsp; keeps the arrow attached).
+    lbl.setWordWrap(True)
     lbl.setTextInteractionFlags(Qt.TextInteractionFlag.LinksAccessibleByMouse)
     lbl.setOpenExternalLinks(False)
     lbl.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -119,7 +121,7 @@ class QuickStartPage(Page):
         self.error_lbl.hide()
         body.addWidget(self.error_lbl)
 
-        link = _link("Where are these settings? Open Game Setup", "game")
+        link = _link("Looking for more settings? Open Game Setup", "game")
         link.linkActivated.connect(self.navigate_requested.emit)
         body.addWidget(link)
         return card
@@ -154,7 +156,7 @@ class QuickStartPage(Page):
         self.clients_lbl = label("No dashboards connected yet.", "Hint")
         body.addWidget(self.clients_lbl)
 
-        link = _link("Port, addresses and troubleshooting: open Web Server", "server")
+        link = _link("Port, addresses and troubleshooting. Open Web Server", "server")
         link.linkActivated.connect(self.navigate_requested.emit)
         body.addWidget(link)
         return card

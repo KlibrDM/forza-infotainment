@@ -50,13 +50,16 @@ class FakeKeyboard:
 
 
 @pytest.fixture
-def backend(web_root: Path):
+def backend(web_root: Path, tmp_path: Path):
     cfg = AppConfig(
         udp_host="127.0.0.1",
         udp_port=free_port(socket.SOCK_DGRAM),
         http_host="127.0.0.1",
         http_port=free_port(socket.SOCK_STREAM),
         web_root=str(web_root),
+        # Never touch the real user database or the network from tests.
+        database_path=str(tmp_path / "data.db"),
+        car_list_auto_update=False,
     )
     b = Backend(cfg, keyboard=FakeKeyboard())
     b.start()
@@ -121,6 +124,148 @@ def test_udp_to_websocket(backend: Backend):
     assert snap.udp_packets >= 1
     backend.stop_udp().result(5)
     assert not backend.snapshot().udp_running
+
+
+def test_car_api_stores_stats_from_the_web_app_only(backend: Backend):
+    backend.start_udp().result(5)
+    base = f"http://127.0.0.1:{backend.config.http_port}"
+    same_origin = {"Origin": base}
+    # Telemetry alone must never create records: only the web app writes them.
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    for i in range(20):
+        sock.sendto(build_packet(i * 0.5), ("127.0.0.1", backend.config.udp_port))
+    sock.close()
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline and backend.snapshot().udp_packets < 20:
+        time.sleep(0.05)
+
+    async def go():
+        async with aiohttp.ClientSession() as s:
+            async with s.get(base + "/api/cars") as r:
+                body = await r.json()
+                assert r.status == 200 and body["available"] and body["source"] == "bundled"
+                assert body["count"] == len(body["cars"]) > 300
+                assert {"ordinal": 2002, "name": "2012 Nissan GT-R", "year": 2012} in body["cars"]
+            async with s.get(base + "/api/cars/3001") as r:
+                car = await r.json()
+                assert car["stats"] == []
+                assert car["ordinal"] == 3001 and set(car) == {"ordinal", "name", "year", "known", "stats"}
+            async with s.get(base + "/api/stats") as r:
+                assert (await r.json())["cars"] == []
+
+            stats_url = base + "/api/cars/2002/stats/850"
+            async with s.put(stats_url, json={"topSpeedMps": 70.5}, headers=same_origin) as r:
+                assert r.status == 200
+                saved = await r.json()
+                assert saved == {
+                    "rating": 850,
+                    "topSpeedMps": 70.5,
+                    "zeroSixtyTime": None,
+                    "zeroHundredTime": None,
+                    "quarterMileTime": None,
+                    "quarterMileSpeedMps": None,
+                    "createdAt": saved["createdAt"],
+                    "updatedAt": saved["updatedAt"],
+                }
+            async with s.put(stats_url, json={"topSpeedMps": 60}) as r:  # no Origin: non-browser
+                assert r.status == 200 and (await r.json())["topSpeedMps"] == 60
+            # Another rating of the same car is a separate set of records.
+            async with s.put(
+                base + "/api/cars/2002/stats/700", json={"quarterMileTime": 12.5, "quarterMileSpeedMps": 50.0}
+            ) as r:
+                assert r.status == 200 and (await r.json())["rating"] == 700
+            async with s.get(base + "/api/cars/2002") as r:
+                stats = (await r.json())["stats"]
+                assert [(x["rating"], x["topSpeedMps"], x["quarterMileTime"]) for x in stats] == [
+                    (700, None, 12.5),
+                    (850, 60, None),
+                ]
+            async with s.get(base + "/api/stats") as r:
+                rows = (await r.json())["cars"]
+                assert sorted((c["ordinal"], c["rating"], c["name"]) for c in rows) == [
+                    (2002, 700, "2012 Nissan GT-R"),
+                    (2002, 850, "2012 Nissan GT-R"),
+                ]
+
+            # Bad writes
+            cases = [
+                ({"json": {"topSpeed": 1}}, 400),  # unknown record
+                ({"json": {"quarterMileTime": 12.0}}, 400),  # tied records sent alone
+                ({"json": {"topSpeedMps": -1}}, 400),
+                ({"data": b"{not json", "headers": {"Content-Type": "application/json"}}, 400),
+                ({"data": b'{"topSpeedMps": 1}', "headers": {"Content-Type": "text/plain"}}, 415),  # form-style
+                ({"json": {"topSpeedMps": 1}, "headers": {"Origin": "http://evil.example"}}, 403),
+                ({"data": b"x" * 5000, "headers": {"Content-Type": "application/json"}}, 413),
+            ]
+            for kwargs, status in cases:
+                async with s.put(stats_url, **kwargs) as r:
+                    assert r.status == status, (kwargs, await r.text())
+                    assert "error" in await r.json()
+            async with s.put(base + "/api/cars/0/stats/850", json={"topSpeedMps": 1}) as r:
+                assert r.status == 400
+            for bad_rating in ("1001", "-5", "8.5", "x"):
+                async with s.put(base + f"/api/cars/2002/stats/{bad_rating}", json={"topSpeedMps": 1}) as r:
+                    assert r.status == 400, bad_rating
+            async with s.put(base + "/api/cars/2002/stats", json={"topSpeedMps": 1}) as r:
+                assert r.status == 404  # a rating is required
+            async with s.get(base + "/api/cars/2002") as r:
+                assert (await r.json())["stats"][1]["topSpeedMps"] == 60  # unchanged by the rejected writes
+
+            for bad in ("0", "abc", "-1", "99999999999", "%D9%A3"):
+                async with s.get(base + f"/api/cars/{bad}") as r:
+                    assert r.status in (400, 404), bad
+            async with s.get(base + "/api/nope") as r:
+                assert r.status == 404 and (await r.json())["error"] == "not found"
+            async with s.post(base + "/api/cars") as r:
+                assert r.status in (404, 405)
+            # Same-origin only: no CORS headers on the API.
+            async with s.get(base + "/api/stats", headers={"Origin": "http://evil.example"}) as r:
+                assert "Access-Control-Allow-Origin" not in r.headers
+            async with s.options(
+                stats_url,
+                headers={"Origin": "http://evil.example", "Access-Control-Request-Method": "PUT"},
+            ) as r:
+                assert "Access-Control-Allow-Origin" not in r.headers
+
+    run(go())
+    snap = backend.snapshot()
+    assert snap.cars_available and snap.car_count > 300 and snap.car_list_source == "bundled"
+
+
+def test_stats_survive_a_restart(web_root: Path, tmp_path: Path):
+    cfg = AppConfig(
+        udp_host="127.0.0.1",
+        udp_port=free_port(socket.SOCK_DGRAM),
+        http_host="127.0.0.1",
+        http_port=free_port(socket.SOCK_STREAM),
+        web_root=str(web_root),
+        database_path=str(tmp_path / "data.db"),
+        car_list_auto_update=False,
+    )
+    url = f"http://127.0.0.1:{cfg.http_port}/api/cars/3001"
+
+    async def put():
+        async with aiohttp.ClientSession() as s, s.put(url + "/stats/600", json={"topSpeedMps": 42.0}) as r:
+            assert r.status == 200
+
+    first = Backend(cfg, keyboard=FakeKeyboard())
+    first.start()
+    try:
+        run(put())
+    finally:
+        first.shutdown()
+
+    second = Backend(cfg, keyboard=FakeKeyboard())
+    second.start()
+    try:
+
+        async def get():
+            async with aiohttp.ClientSession() as s, s.get(url) as r:
+                assert (await r.json())["stats"][0]["topSpeedMps"] == 42.0
+
+        run(get())
+    finally:
+        second.shutdown()
 
 
 def test_udp_port_in_use_reports_error(backend: Backend):

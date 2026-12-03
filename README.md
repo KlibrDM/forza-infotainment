@@ -159,9 +159,61 @@ The web app pings every 15 s, so expect one `ping` line per connected screen at 
 `data` contains every raw Forza field in camelCase (`currentEngineRpm`, `speed` in m/s, `tireTempFrontLeft`
 in °F, `accel` 0-255, ...) plus a `derived` block with dashboard-ready values: `speedKmh`, `speedMph`,
 `gear` (`"R"`, `"N"`, `"1"`...), `rpmRatio`, `throttle`/`brake`/`clutch` (0-1), `steer` (-1..1),
-`powerKw`, `powerHp`, `tireTempC`, `carClass`, `drivetrain`.
+`powerKw`, `powerHp`, `tireTempC`, `carClass`, `drivetrain`. `carClass` comes from the PI using the FH6 classes (D up
+to 400, C 401-500, B 501-600, A 601-700, S1 701-800, S2 801-900, R 901-998, X 999); only when the PI is 0 (paused) it
+falls back to the game's class number.
 
 `GET /api/status` returns the same status object as the WebSocket (listener state, port, LAN URLs).
+
+Car database endpoints (same origin only, like the rest of the API; `503` if the database could not be opened):
+
+| Endpoint                                 | Returns                                                                                   |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `GET /api/cars`                          | `{available, count, source, updatedAt, checkedAt, cars: [{ordinal, name, year}]}`          |
+| `GET /api/cars/{ordinal}`                | `{ordinal, name, year, known, stats}`; `name` is `null` for ordinals the list doesn't know |
+| `PUT /api/cars/{ordinal}/stats/{rating}` | Saves records for that car at that rating, e.g. `{"topSpeedMps": 75.2}`; returns the row   |
+| `GET /api/stats`                         | `{cars: [{ordinal, name, rating, ...records, createdAt, updatedAt}]}`, most recent first  |
+
+Records are kept per car **and rating**: `rating` is the car's performance index (PI, 0-1000), since upgrades change
+what a car can do. `stats` is a list with one row per rating, lowest
+first (empty if nothing was saved yet). Each row has `rating`, every record, and `createdAt` / `updatedAt` (ISO 8601
+UTC). Each record is `null` until the web app saves it:
+
+| Record                | Unit | Accepted range | Notes                                                     |
+| --------------------- | ---- | -------------- | --------------------------------------------------------- |
+| `topSpeedMps`         | m/s  | 0-200          |                                                           |
+| `zeroSixtyTime`       | s    | 0.01-120       | 0-60 mph                                                  |
+| `zeroHundredTime`     | s    | 0.01-240       | 0-100 mph                                                 |
+| `quarterMileTime`     | s    | 0.01-600       | Must be sent together with `quarterMileSpeedMps`          |
+| `quarterMileSpeedMps` | m/s  | 0-200          | Speed at the end of that quarter mile; sent with the time |
+
+`PUT` stores the values exactly as sent (a worse value replaces a better one: the web app only sends records), keeps
+records you leave out, and clears a record sent as `null`. It answers `400` for unknown records, values out of range,
+an invalid rating, or a quarter mile time or speed sent alone, `415` without a JSON body, and `403` for requests from
+another website.
+
+## Car database
+
+The host keeps a small SQLite database at `%APPDATA%\ForzaInfotainment\data.db` (no database server needed):
+
+- **Car names.** Forza only sends a numeric car ordinal. The app ships a snapshot of the community-maintained
+  [FH6 car ordinal list](https://gist.github.com/HDR/0659d1717bc61504bf83750628963f4f) by its GitHub author
+  (MIT, see `forza_infotainment/data/fh6_car_ordinals.LICENSE.txt`) and imports it on startup whenever the shipped
+  file changes. The list was extracted from the game files by its author; it is not an official Forza source, so a few
+  cars may be missing or misnamed. Unknown cars show as "Car #1234".
+- **Weekly update (optional, on by default).** Once a week the host downloads the newest list from GitHub and adds new
+  cars and name fixes. Nothing about you is sent, only a generic User-Agent. Turn it off on the **Game Setup** page
+  (or `car_list_auto_update` in the config), or use **Check now** there. A download that is invalid or suspiciously
+  small is rejected and the current list is kept. Cars are never deleted.
+- **Your records.** While it is open, the web app's **Dragy** screen times 0-60 mph, 0-100 mph, the quarter mile and the top speed,
+  decides what is a record for the car at its current rating (PI), and saves it with
+  `PUT /api/cars/{ordinal}/stats/{rating}`. The host stores exactly what it receives and records nothing from telemetry
+  by itself, so the screen and the database never disagree.
+- **Logging.** Every database write is logged as a `DB write: ...` line on the desktop app's **Logs** page and in
+  `app.log`: schema migrations, car list imports, bookkeeping values, and each record saved by the web app (with the
+  previous value).
+
+To refresh the shipped snapshot before a release, run `.venv\Scripts\python tools\update_car_list.py` and commit the result.
 
 ## Packet formats
 
@@ -182,7 +234,8 @@ Horizon layout and a warning is logged with its size. If FH6 changes the layout,
 .venv\Scripts\python tools\simulate_forza.py --port 5300
 ```
 
-This sends realistic 60 Hz Horizon packets to the listener.
+This sends realistic 60 Hz Horizon packets to the listener. Add `--drag` for drag runs instead of cruising (stop,
+launch from a standstill, top speed, brake, every 30 s; each run is a little different), to try the Dragy screen.
 
 ```bash
 .venv\Scripts\python -m pip install -r requirements-dev.txt
@@ -214,6 +267,9 @@ Settings are stored in `%APPDATA%\ForzaInfotainment\config.json` and logs in `%A
 | `ws_max_rate_hz` | `60`      | Max telemetry messages per second per client        |
 | `web_root`       | *(empty)* | Folder to serve; empty means `web/dist`             |
 | `log_level`      | `INFO`    | `DEBUG`, `INFO`, `WARNING`, `ERROR`                 |
+| `database_path`  | *(empty)* | SQLite file; empty means `%APPDATA%\ForzaInfotainment\data.db` |
+| `car_list_auto_update` | `true` | Download the newest car list from GitHub once a week |
+| `car_list_url`   | gist raw URL | Where the weekly car list download comes from (must be `https://`) |
 
 ## Standalone build
 
@@ -237,12 +293,19 @@ forza_infotainment/
     listener.py       Asyncio UDP listener + stats
   server/
     hub.py            WebSocket fan-out with rate limiting
-    web.py            aiohttp: static web app, /ws, /api/status
+    web.py            aiohttp: static web app, /ws, /api/status, /api/cars, /api/stats, record writes
+  storage/
+    car_list.py       Car list parsing and validation (pure)
+    database.py       SQLite schema, migrations, car import rules, records
+    stats.py          Record fields the web app may save + validation (pure)
+    service.py        Runs it on the loop: DB worker thread, weekly download, API reads and writes
+  data/               Bundled FH6 car ordinal list + its license
   ui/                 PySide6 desktop UI (Quick Start, Game Setup, Web Server, Logs)
 web/                      React infotainment screen (Vite, see web/README.md)
 tests/                    pytest suite
 tools/
-  simulate_forza.py       Fake telemetry sender (drives a loop on the map)
+  simulate_forza.py       Fake telemetry sender (drives a loop on the map; --drag for drag runs)
+  update_car_list.py      Refreshes the bundled car list from the gist
   make_placeholder_map.py Generates web/public/maps/placeholder.svg
 scripts/build_exe.ps1     Standalone Windows build (PyInstaller)
 .github/workflows/ci.yml  Tests, lint and build on every push / PR
@@ -251,4 +314,5 @@ scripts/build_exe.ps1     Standalone Windows build (PyInstaller)
 ## License
 
 [MIT](LICENSE) for the source code. The MIT license does not cover the map artwork in `web/public/maps/autumn.webp`;
-any rights in it belong to its respective owners.
+any rights in it belong to its respective owners. The bundled car ordinal list is MIT-licensed by its own author; see
+`forza_infotainment/data/fh6_car_ordinals.LICENSE.txt`.

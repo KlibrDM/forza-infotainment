@@ -23,6 +23,7 @@ from forza_infotainment import APP_NAME, __version__
 from forza_infotainment.backend import Backend
 from forza_infotainment.config import AppConfig
 from forza_infotainment.netinfo import lan_ips
+from forza_infotainment.storage import RefreshResult
 from forza_infotainment.ui.pages import GamePage, LogsPage, QtLogHandler, QuickStartPage, ServerPage
 from forza_infotainment.ui.theme import C
 from forza_infotainment.ui.widgets import StatusPill, button, label
@@ -38,6 +39,7 @@ class _Bridge(QObject):
 
     op_done = Signal(str, object)  # operation name, exception or None
     network = Signal(list)
+    car_list_done = Signal(object)  # RefreshResult
 
 
 class MainWindow(QMainWindow):
@@ -49,6 +51,7 @@ class MainWindow(QMainWindow):
         self._bridge = _Bridge()
         self._bridge.op_done.connect(self._on_op_done)
         self._bridge.network.connect(self._on_network)
+        self._bridge.car_list_done.connect(self._on_car_list_done)
 
         self.setWindowTitle(f"{APP_NAME}")
         self.resize(1120, 780)
@@ -62,7 +65,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(root)
 
         self.quick_page = QuickStartPage(config.udp_port, config.http_port, config.udp_autostart)
-        self.game_page = GamePage(config.udp_port, config.udp_autostart)
+        self.game_page = GamePage(config.udp_port, config.udp_autostart, config.car_list_auto_update)
         self.server_page = ServerPage(config.http_port)
         self.logs_page = LogsPage(log_handler)
 
@@ -75,6 +78,8 @@ class MainWindow(QMainWindow):
         self.game_page.start_requested.connect(self._start_udp)
         self.game_page.stop_requested.connect(self._stop_udp)
         self.game_page.autostart_changed.connect(self._set_autostart)
+        self.game_page.car_list_refresh_requested.connect(self._refresh_car_list)
+        self.game_page.car_list_auto_update_changed.connect(self._set_car_list_auto_update)
         self.server_page.restart_requested.connect(self._restart_web)
         self.quick_page.start_requested.connect(self._start_udp)
         self.quick_page.stop_requested.connect(self._stop_udp)
@@ -163,6 +168,25 @@ class MainWindow(QMainWindow):
         self.game_page.autostart.blockSignals(True)
         self.game_page.autostart.setChecked(enabled)
         self.game_page.autostart.blockSignals(False)
+
+    def _refresh_car_list(self) -> None:
+        self.game_page.show_car_list_result("Checking for a newer car list...", ok=True)
+        fut = self.backend.refresh_car_list()
+        fut.add_done_callback(lambda f: self._bridge.car_list_done.emit(f.exception() or f.result()))
+        self._refresh()
+
+    def _on_car_list_done(self, result: object) -> None:
+        if isinstance(result, RefreshResult):
+            ok = result.status != "failed"
+            text = result.message if ok else f"Update failed: {result.message}. The current list is kept."
+        else:
+            ok, text = False, f"Update failed: {result}"
+        self.game_page.show_car_list_result(text, ok)
+        self._refresh()
+
+    def _set_car_list_auto_update(self, enabled: bool) -> None:
+        self.config.car_list_auto_update = enabled
+        self._save_config()
 
     def _on_op_done(self, name: str, error: object) -> None:
         if name.startswith("udp"):
