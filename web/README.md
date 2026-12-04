@@ -125,6 +125,43 @@ altitude, distance) and **Session** (position, lap, lap and race times). The **s
 the screen next to the map instead of over it: the map keeps half of its column and stays usable, and the vehicle
 panel stays visible. A screen opts in with `splittable: true` in `features/screens/registry.ts`.
 
+**Dragy** (dock, timer icon, after Live stats) is a performance timer like a Dragy GPS box, and supports split view:
+
+- **Only tracks while the screen is open** (full or split view), and the screen says so. Nothing is timed or saved
+  while it is closed; closing it discards the current run and any save still counting down, and reopening it waits
+  for a standstill again.
+- A run starts when the car launches from a standstill. It times **0-60 mph** and **0-100 mph** (shown as 0-97 and
+  0-161 km/h with km/h selected, with the mph target faded next to it: the targets and the saved records are always
+  the mph ones), the **quarter mile** (distance integrated from speed; "402 m" is added in km/h) with the **speed at
+  the quarter mile**, and the **top speed**.
+- Times use the game's packet timestamps and are interpolated between packets. Timed results stop when reached and stay
+  shown. If the feed stops mid-run (game paused, lost packets) for more than 0.5 s, targets not reached yet are no
+  longer timed in that run; the top speed is still tracked.
+- Standing still for **3 s** resets the run and arms the next one; an amber bar shows the countdown (in place of the
+  "only tracked while open" notice), and driving off before it ends keeps the run. Countdowns, highlights and status
+  changes never shift the layout: the notice and reset line share one slot, and the cards have fixed-height slots. Until the car has stopped once, nothing is timed.
+- Each card shows the run's value and the best for this car **at its current rating (PI)**. A result that beats that
+  best is saved **2 s** after it is set (`PUT /api/cars/{ordinal}/stats/{rating}`) and the card shows "New record
+  saved". The green countdown bar appears only after 0.75 s and fills in the remaining 1.25 s, so a rising top speed
+  (which restarts the countdown with every new value) doesn't make it flicker. Results that are not records show no
+  countdown and are never saved. A lower time is better; a higher speed is.
+  The top speed is saved 2 s after it stops rising, and again if it rises later in the same run.
+- The quarter mile time and speed are tied: both are saved when the time is a record, never the speed alone.
+- The header shows the car and, on the right, a short run state: Ready, Timing, Run complete, Interrupted (feed gap),
+  Stop first (not armed), Paused or No data. It is hidden when the screen is narrower than 576 px (split view on a
+  tablet), where the car name needs the room.
+- Below the cards, **Best at every rating** lists the car's records at all its ratings, highest PI first (current one highlighted).
+- Class badges come from the PI, using the FH6 classes (`classFromPi` in `features/vehicle/lib/carClass.ts`):
+  D up to 400, C 401-500, B 501-600, A 601-700, S1 701-800, S2 801-900, R 901-998, X 999. The vehicle panel and
+  Register Car use the same ranges; the host's `derived.carClass` uses them too.
+
+The timer runs in the headless `DragyTracker` (`features/dragy/`, mounted in `App.tsx` like `AutoGearbox`), which is
+active only while `uiStore.activeScreen` is `"dragy"`. It reads every packet through `onTelemetryPacket`
+(`src/lib/telemetry/packetListeners.ts`) instead of the once-per-frame store, so timing also works in a background
+tab; the screen reads a per-frame copy from `dragyStore` (not persisted). Right before saving it re-fetches the car's
+records, so a record set from another screen is respected. Run logic and record rules are pure and tested
+(`features/dragy/lib/`).
+
 **Restored after a refresh:** the open dock screen and the split view choice are remembered (`uiStore`, `fi.ui` in
 localStorage), so reloading the page reopens the same screen in the same layout. An unknown screen id (for example
 after an update renames one) opens nothing; see `features/screens/lib/screenLayout.ts`. Map calibration mode is not
@@ -147,7 +184,7 @@ choice is remembered, and calibration always uses the north-up view. Implemented
 ```
 src/
   app/                 App root, providers (Query, Tooltip, Toaster, theme), error boundary
-  api/                 HTTP functions (fetch wrapper, server status, radio-browser.info, cars – mock)
+  api/                 HTTP functions (fetch wrapper, server status, radio-browser.info, cars)
   hooks/
     queries/           TanStack Query hooks + query-key factory (one hook per file)
     useClock, useWakeLock, useFullscreen
@@ -174,6 +211,7 @@ src/
     gearbox/           AutoGearbox (headless), drive mode selector, AUTO toggle, drag gear selector,
                        shift rules and gear-change sequencing (+ tests)
     stats/             Live stats screen (grouped telemetry statistics)
+    dragy/             Dragy timer: DragyTracker (headless), screen, run timing and record rules (+ tests)
     map/               Leaflet map, car marker, trail, follow, calibration UI
     radio/             RadioEngine (headless audio), MiniPlayer, DockVolume, RadioScreen
     screens/           screen registry, overlay host, placeholder screens
@@ -230,6 +268,21 @@ needs internet access for the radio.
 
 The `RadioEngine` is mounted at the app root, so opening or closing screens never stops playback. It still supports
 `kind: "embed"` stations (hidden iframe) for custom sources.
+
+## Car names and records
+
+The host app keeps a car database (see the main README). `useCarQuery(ordinal)` (`src/hooks/queries`) reads
+`GET /api/cars/{ordinal}` through `getCar` in `src/api/cars.ts`; types are in `src/types/cars.ts`.
+
+Records are kept per car ordinal and rating (PI): `CarInfo.stats` has one row per rating. They are owned by the web
+app: it decides what counts as a record and saves it with `useSaveCarStatsMutation` (`saveCarStats`,
+`PUT /api/cars/{ordinal}/stats/{rating}`). The host stores the values exactly as sent and the mutation puts the stored
+row into the car's query, so what the screen shows is what is in the database. The host does not record anything from
+telemetry on its own.
+
+- The vehicle panel shows the car's name, or "Car #1234" while loading, for cars the list doesn't know, or when the
+  host is older than this feature.
+- The **Dragy** screen (above) sets the records and shows them, per rating.
 
 ## Register Car
 

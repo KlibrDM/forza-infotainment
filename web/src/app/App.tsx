@@ -1,6 +1,7 @@
 import { AppProviders } from "@/app/providers";
 import { ErrorBoundary } from "@/app/ErrorBoundary";
 import { InfotainmentShell } from "@/components/layout/InfotainmentShell";
+import { DragyTracker } from "@/features/dragy/DragyTracker";
 import { AutoGearbox } from "@/features/gearbox/AutoGearbox";
 import { RadioEngine } from "@/features/radio/RadioEngine";
 import { TelemetryConnection } from "@/features/telemetry/TelemetryConnection";
@@ -17,6 +18,7 @@ export function App() {
       <TelemetryConnection />
       <RadioEngine />
       <AutoGearbox />
+      <DragyTracker />
       <ErrorBoundary>
         <InfotainmentShell />
       </ErrorBoundary>

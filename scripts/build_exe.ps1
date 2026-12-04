@@ -15,6 +15,7 @@ if (-not (Test-Path $py)) { $py = "python" }
 & $py -m PyInstaller --noconfirm --clean --windowed `
     --name ForzaInfotainment `
     --add-data "web/dist;web" `
+    --add-data "forza_infotainment/data;forza_infotainment/data" `
     --collect-submodules forza_infotainment `
     forza_infotainment/__main__.py
 

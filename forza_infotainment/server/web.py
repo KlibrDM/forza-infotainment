@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import mimetypes
 from pathlib import Path
 from typing import Any, Callable
 
-from aiohttp import web
+from aiohttp import hdrs, web
 
-from forza_infotainment.server.hub import TelemetryHub
+from forza_infotainment.server.hub import TelemetryHub, origin_matches_host
+from forza_infotainment.storage import CarService
+from forza_infotainment.storage.stats import StatsError, parse_rating, parse_stats_update
 
 log = logging.getLogger(__name__)
 
@@ -53,6 +56,17 @@ npm run build</pre>
 </main></body></html>"""
 
 NO_CACHE = {"Cache-Control": "no-cache"}
+MAX_STATS_BODY = 4096
+
+
+def _json_error(exc: type[web.HTTPException], message: str) -> web.HTTPException:
+    return exc(text=json.dumps({"error": message}), content_type="application/json")
+
+
+def _too_large(size: int) -> web.HTTPException:
+    return web.HTTPRequestEntityTooLarge(
+        MAX_STATS_BODY, size, text=json.dumps({"error": "body too large"}), content_type="application/json"
+    )
 LONG_CACHE = {"Cache-Control": "public, max-age=31536000, immutable"}
 
 
@@ -73,8 +87,10 @@ class WebServer:
         web_root: Path,
         status_provider: Callable[[], dict[str, Any]],
         ws_path: str = "/ws",
+        cars: CarService | None = None,
     ) -> None:
         self.hub = hub
+        self.cars = cars
         self.web_root = web_root
         self.ws_path = ws_path
         self._status_provider = status_provider
@@ -96,6 +112,12 @@ class WebServer:
         app.router.add_get(self.ws_path, self.hub.handle)
         app.router.add_get("/api/status", self._api_status)
         app.router.add_get("/api/health", self._api_health)
+        app.router.add_get("/api/cars", self._api_cars)
+        app.router.add_get("/api/cars/{ordinal}", self._api_car)
+        app.router.add_put("/api/cars/{ordinal}/stats/{rating}", self._api_put_stats)
+        app.router.add_get("/api/stats", self._api_stats)
+        # Unknown /api paths are API errors, not the SPA shell.
+        app.router.add_route("*", "/api/{tail:.*}", self._api_not_found)
         app.router.add_get("/{tail:.*}", self._static)
         return app
 
@@ -134,6 +156,66 @@ class WebServer:
 
     async def _api_health(self, request: web.Request) -> web.Response:
         return web.json_response({"ok": True}, headers=NO_CACHE)
+
+    def _car_service(self) -> CarService:
+        if self.cars is None or not self.cars.available:
+            raise web.HTTPServiceUnavailable(
+                text='{"error": "car database unavailable"}', content_type="application/json"
+            )
+        return self.cars
+
+    async def _api_cars(self, request: web.Request) -> web.Response:
+        cars = self._car_service()
+        return web.json_response({**cars.list_status(), "cars": await cars.list_cars()}, headers=NO_CACHE)
+
+    @staticmethod
+    def _ordinal(request: web.Request) -> int:
+        raw = request.match_info["ordinal"]
+        if not (raw.isascii() and raw.isdigit()) or len(raw) > 10 or not 0 < int(raw) < 2**31:
+            raise _json_error(web.HTTPBadRequest, "invalid car ordinal")
+        return int(raw)
+
+    async def _api_car(self, request: web.Request) -> web.Response:
+        ordinal = self._ordinal(request)
+        cars = self._car_service()
+        return web.json_response(await cars.car_info(ordinal), headers=NO_CACHE)
+
+    async def _api_put_stats(self, request: web.Request) -> web.Response:
+        """Store one car's records at one rating (PI), sent by the web app (it decides what a record is; see
+        storage/stats.py)."""
+        # Writes come only from the dashboard this server serves. Other pages open in a LAN
+        # browser are refused: a foreign Origin is rejected, and requiring a JSON body means a
+        # cross-site request needs a CORS preflight, which this server never answers.
+        origin = request.headers.get(hdrs.ORIGIN)
+        if origin is not None and not origin_matches_host(origin, request.host):
+            log.warning("Rejected stats write from %s: cross-origin %r", request.remote or "?", origin)
+            raise _json_error(web.HTTPForbidden, "cross-origin requests are not allowed")
+        if request.content_type != "application/json":
+            raise _json_error(web.HTTPUnsupportedMediaType, "expected application/json")
+        ordinal = self._ordinal(request)
+        try:
+            rating = parse_rating(request.match_info["rating"])
+        except StatsError as exc:
+            raise _json_error(web.HTTPBadRequest, str(exc)) from None
+        cars = self._car_service()
+        if request.content_length is not None and request.content_length > MAX_STATS_BODY:
+            raise _too_large(request.content_length)
+        raw = await request.read()  # bounded by aiohttp's client_max_size (1 MB) for chunked bodies
+        if len(raw) > MAX_STATS_BODY:
+            raise _too_large(len(raw))
+        try:
+            values = parse_stats_update(json.loads(raw.decode("utf-8")))
+        except (UnicodeDecodeError, ValueError) as exc:  # StatsError and JSONDecodeError are ValueErrors
+            message = str(exc) if isinstance(exc, StatsError) else "body is not valid JSON"
+            raise _json_error(web.HTTPBadRequest, message) from None
+        return web.json_response(await cars.save_stats(ordinal, rating, values), headers=NO_CACHE)
+
+    async def _api_stats(self, request: web.Request) -> web.Response:
+        cars = self._car_service()
+        return web.json_response({"cars": await cars.list_stats()}, headers=NO_CACHE)
+
+    async def _api_not_found(self, request: web.Request) -> web.Response:
+        raise web.HTTPNotFound(text='{"error": "not found"}', content_type="application/json")
 
     async def _static(self, request: web.Request) -> web.StreamResponse:
         if request.method not in ("GET", "HEAD"):

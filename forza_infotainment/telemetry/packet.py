@@ -137,8 +137,20 @@ FORMATS: dict[str, PacketFormat] = {
 }
 _BY_SIZE = {f.size: f for f in FORMATS.values()}
 
-CAR_CLASSES = {0: "D", 1: "C", 2: "B", 3: "A", 4: "S1", 5: "S2", 6: "X", 7: "X"}
+# Forza Horizon 6 classes by PI: (class, highest PI). Keep in step with classFromPi in
+# web/src/features/vehicle/lib/carClass.ts.
+FH6_CLASS_MAX_PI = (("D", 400), ("C", 500), ("B", 600), ("A", 700), ("S1", 800), ("S2", 900), ("R", 998), ("X", 999))
+# The game's class number, used only when the PI is out of range (zeroed packets while paused). FH6's numbering is
+# assumed to follow the class order (R before X); not confirmed.
+CAR_CLASSES = {0: "D", 1: "C", 2: "B", 3: "A", 4: "S1", 5: "S2", 6: "R", 7: "X"}
 DRIVETRAINS = {0: "FWD", 1: "RWD", 2: "AWD"}
+
+
+def class_from_pi(pi: int) -> str | None:
+    """FH6 performance class for a PI, or None outside 1-999."""
+    if pi <= 0:
+        return None
+    return next((cls for cls, max_pi in FH6_CLASS_MAX_PI if pi <= max_pi), None)
 
 
 class PacketError(ValueError):
@@ -204,7 +216,8 @@ def decode(data: bytes, preferred: str = "auto") -> dict[str, Any]:
 
 def _derive(p: dict[str, Any]) -> dict[str, Any]:
     d: dict[str, Any] = {
-        "carClass": CAR_CLASSES.get(p["carClass"], str(p["carClass"])),
+        "carClass": class_from_pi(p["carPerformanceIndex"])
+        or CAR_CLASSES.get(p["carClass"], str(p["carClass"])),
         "drivetrain": DRIVETRAINS.get(p["drivetrainType"], str(p["drivetrainType"])),
         "rpmRatio": round(p["currentEngineRpm"] / p["engineMaxRpm"], 4) if p["engineMaxRpm"] > 0 else 0.0,
     }

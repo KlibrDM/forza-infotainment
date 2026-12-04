@@ -191,3 +191,20 @@
     transition: transform 80ms linear;
   }
 }
+/* Countdown bars (Dragy save / reset): fills left to right; started part-way with a negative animation-delay. */
+@keyframes countdown-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes countdown-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}

@@ -20,6 +20,7 @@ from forza_infotainment.config import AppConfig
 from forza_infotainment.keyboard import KeyPresser, default_keyboard
 from forza_infotainment.netinfo import display_host, lan_ips
 from forza_infotainment.server import TelemetryHub, WebServer
+from forza_infotainment.storage import CarService, RefreshResult
 from forza_infotainment.telemetry import TelemetryListener
 
 log = logging.getLogger(__name__)
@@ -50,6 +51,14 @@ class Snapshot:
     web_root: str
     web_build_found: bool
     latest: dict[str, Any] | None = field(default=None)
+    # Car database
+    cars_available: bool = False
+    car_count: int = 0
+    car_list_source: str = ""  # "bundled" | "remote" | ""
+    car_list_updated_at: str = ""  # ISO 8601 UTC, when the list last gained or renamed cars
+    car_list_checked_at: str = ""  # ISO 8601 UTC, last successful download check
+    car_list_updating: bool = False
+    car_db_error: str = ""
 
 
 class Backend:
@@ -65,6 +74,7 @@ class Backend:
         self.hub: TelemetryHub | None = None
         self.web: WebServer | None = None
         self.listener: TelemetryListener | None = None
+        self.cars: CarService | None = None
 
     # ------------------------------------------------------------- lifecycle
     def start(self, timeout: float = 10.0) -> None:
@@ -79,6 +89,8 @@ class Backend:
         self._thread.start()
         if not self._ready.wait(timeout):
             raise RuntimeError("Backend event loop failed to start")
+        # Never raises: a missing or locked database only disables the car features.
+        self._submit(self._start_cars()).result(timeout)
         try:
             self.start_web().result(timeout)
         except OSError:
@@ -108,7 +120,14 @@ class Backend:
         self._loop = loop
         self.hub = TelemetryHub(self._status_dict, self.config.ws_max_rate_hz, self.keyboard)
         self.listener = TelemetryListener(self._on_packet, self.config.packet_format)
-        self.web = WebServer(self.hub, self.config.resolved_web_root(), self._status_dict, self.config.ws_path)
+        self.cars = CarService(
+            self.config.resolved_database_path(),
+            self.config.car_list_url,
+            auto_update=lambda: self.config.car_list_auto_update,
+        )
+        self.web = WebServer(
+            self.hub, self.config.resolved_web_root(), self._status_dict, self.config.ws_path, cars=self.cars
+        )
         loop.call_soon(self._ready.set)
         loop.create_task(self._watch_stream())
         try:
@@ -121,9 +140,10 @@ class Backend:
             loop.close()
 
     async def _shutdown(self) -> None:
-        assert self.listener and self.web
+        assert self.listener and self.web and self.cars
         await self.listener.stop()
         await self.web.stop()
+        await self.cars.stop()
 
     def _submit(self, coro: Coroutine[Any, Any, T]) -> Future[T]:
         if self._loop is None:
@@ -139,6 +159,11 @@ class Backend:
 
     def stop_udp(self) -> Future[None]:
         return self._submit(self._stop_udp())
+
+    def refresh_car_list(self) -> Future[RefreshResult]:
+        """Download the newest car list now (ignores the weekly schedule). Never fails the future."""
+        assert self.cars
+        return self._submit(self.cars.refresh())
 
     def start_web(self, port: int | None = None) -> Future[None]:
         """(Re)start the HTTP/WebSocket server, optionally on a new port."""
@@ -157,6 +182,13 @@ class Backend:
         await self.listener.stop()
         self._latest = None
         await self.hub.broadcast_status()
+
+    async def _start_cars(self) -> None:
+        assert self.cars
+        try:
+            await self.cars.start()
+        except Exception:  # pragma: no cover - start() already handles expected errors
+            log.exception("Car database failed to start")
 
     async def _start_web(self) -> None:
         assert self.web
@@ -229,4 +261,19 @@ class Backend:
             web_root=str(web.web_root) if web else "",
             web_build_found=bool(web and web.has_build()),
             latest=self._latest,
+            **self._car_snapshot(),
         )
+
+    def _car_snapshot(self) -> dict[str, Any]:
+        cars = self.cars
+        if cars is None:
+            return {}
+        return {
+            "cars_available": cars.available,
+            "car_count": len(cars.names),
+            "car_list_source": cars.list_source,
+            "car_list_updated_at": cars.list_updated_at,
+            "car_list_checked_at": cars.checked_at,
+            "car_list_updating": cars.updating,
+            "car_db_error": cars.error,
+        }

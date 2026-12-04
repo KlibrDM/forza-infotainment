@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { toast } from "sonner";
 
+import { classFromPi } from "@/features/vehicle/lib/carClass";
 import { useRegisterCarMutation } from "@/hooks/queries";
 import { useTelemetryStore } from "@/stores/telemetryStore";
 
@@ -18,7 +19,8 @@ export function useRegisterCurrentCar() {
     mutate(
       {
         carOrdinal: packet.carOrdinal,
-        carClass: packet.derived.carClass,
+        // FH6 class from the PI, as on every badge.
+        carClass: classFromPi(packet.carPerformanceIndex) ?? packet.derived.carClass,
         performanceIndex: packet.carPerformanceIndex,
         drivetrain: packet.derived.drivetrain,
         numCylinders: packet.numCylinders,

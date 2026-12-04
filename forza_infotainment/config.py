@@ -10,11 +10,18 @@ from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import Any
 
-from forza_infotainment.paths import default_config_path, default_web_root
+from forza_infotainment.paths import default_config_path, default_database_path, default_web_root
 
 log = logging.getLogger(__name__)
 
 PACKET_FORMATS = ("auto", "fh_dash", "fm7_dash", "fm2023_dash", "sled")
+
+# Community-maintained FH6 car ordinal list (MIT). Unpinned raw URL, so it always serves the
+# newest revision. The file name contains spaces, which GitHub expects double-encoded.
+DEFAULT_CAR_LIST_URL = (
+    "https://gist.githubusercontent.com/HDR/0659d1717bc61504bf83750628963f4f/raw/"
+    "Forza%2520Horizon%25206%2520Car%2520Ordinals.json"
+)
 
 
 def _coerce(value: Any, expected: type) -> Any:
@@ -55,9 +62,17 @@ class AppConfig:
 
     log_level: str = "INFO"
 
+    # Car database (SQLite) and the weekly car list download
+    database_path: str = ""  # empty -> default (user data dir / data.db)
+    car_list_auto_update: bool = True
+    car_list_url: str = DEFAULT_CAR_LIST_URL
+
     # ------------------------------------------------------------------ helpers
     def resolved_web_root(self) -> Path:
         return Path(self.web_root).expanduser() if self.web_root else default_web_root()
+
+    def resolved_database_path(self) -> Path:
+        return Path(self.database_path).expanduser() if self.database_path else default_database_path()
 
     def validate(self) -> None:
         for name in ("udp_port", "http_port"):
@@ -73,6 +88,8 @@ class AppConfig:
             raise ValueError("ws_path must start with '/'")
         if not 1 <= float(self.ws_max_rate_hz) <= 240:
             raise ValueError("ws_max_rate_hz must be between 1 and 240")
+        if not self.car_list_url.startswith("https://"):
+            raise ValueError("car_list_url must be an https:// URL")
 
     # ---------------------------------------------------------------- load/save
     @classmethod

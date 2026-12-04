@@ -26,7 +26,7 @@ frontend code always uses **same-origin URLs**. Never hard-code hosts or ports i
 ```bash
 launch.bat                                   # Windows: first-run setup + start the desktop app
 .venv\Scripts\python -m forza_infotainment   # desktop app  (--headless for no UI, --help for options)
-.venv\Scripts\python tools\simulate_forza.py # fake 60 Hz telemetry, car drives a loop on the map
+.venv\Scripts\python tools\simulate_forza.py # fake 60 Hz telemetry, car drives a loop on the map (--drag: drag runs)
 .venv\Scripts\python -m pytest -q            # Python tests
 cd web && npm run dev                        # Vite dev server (needs the Python app on :8080)
 cd web && npm run lint && npm test && npm run build   # web checks (build also type-checks)
@@ -76,6 +76,15 @@ in the PR instead.
 - **Security (keep these):** no CORS headers on `/api/*`; `/ws` rejects browser handshakes whose `Origin`
   doesn't match `Host` (the Vite proxy rewrites `Origin` in dev); the static handler rejects path traversal; responses never
   echo local filesystem paths; static files get explicit Content-Types (Windows' MIME DB lacks WebP/AVIF).
+- **Car database:** `storage/` keeps the FH6 car list and per-car stats in SQLite (`data.db` next to the config).
+  All SQLite calls run on `CarService`'s single worker thread, never on the loop or Qt thread. Car list imports
+  upsert and never delete; a bundled import never overwrites a downloaded name. Per-car records are owned by the
+  **web app**: it decides what a record is and saves it with `PUT /api/cars/{ordinal}/stats/{rating}` (records are kept
+  per ordinal and rating, i.e. PI; tied records such as the quarter mile time and speed go in `TIED_KEYS`); the host stores exactly
+  what it receives (validated in `storage/stats.py`) and never records from telemetry. New record types go in
+  `STAT_FIELDS` plus the matching column in the `car_stats` table (same name and order; a test checks it). `Database` logs every write at INFO as `DB write: ...` (shown on the Logs page);
+  keep that for any new write method. Tests must set `database_path` to a temp file and `car_list_auto_update=False`.
+  Refresh the bundled list with `tools/update_car_list.py`.
 - **Config** is a validated dataclass persisted atomically to `%APPDATA%\ForzaInfotainment\config.json`; logs go to
   `...\logs\`. Bind or port failures are surfaced in the UI, never as crashes.
 - Tests live in `tests/`. Backend tests use real sockets on free ports, plus `tools/simulate_forza.build_packet`.
@@ -101,13 +110,16 @@ src/features/<x>/ feature code: components/, hooks/, lib/ local to the feature
 
 - **Live data lives in Zustand** (`telemetryStore`). `features/telemetry/TelemetryConnection` is the only WebSocket
   owner; it coalesces packets to **one store update per animation frame**. Send to the host only via
-  `telemetryStore.sendToHost`. Subscribe with **narrow selectors**
+  `telemetryStore.sendToHost`. The one exception to coalescing: headless services that measure time between samples
+  (the Dragy timer) get every packet via `onTelemetryPacket` (`lib/telemetry/packetListeners.ts`), since animation
+  frames stop in background tabs; never render from it. Subscribe with **narrow selectors**
   (use `useShallow` for objects). Never put telemetry in React context or component state.
 - **Server state goes through TanStack Query:** API function in `src/api/`, hook in `src/hooks/queries/`, keys from
   `queryKeys`/`mutationKeys`. UI-side effects such as toasts belong at the call site
   (see `features/registration/useRegisterCurrentCar.ts`). `src/api/cars.ts` is a **mock**: keep its signature
   when wiring the real endpoint.
-- **Headless services mount at the app root** (`App.tsx`): `TelemetryConnection`, `RadioEngine` and `AutoGearbox`. Screens and menus
+- **Headless services mount at the app root** (`App.tsx`): `TelemetryConnection`, `RadioEngine`, `AutoGearbox` and
+  `DragyTracker` (active only while the Dragy screen is open: it must not record otherwise). Screens and menus
   must never own long-lived resources. This is why the radio keeps playing when menus open.
 - **Screens** are registered in `features/screens/registry.ts` (lazy-loaded) with an id from `screenIds.ts` and a
   `coverage`: `"map"` (over the map) or `"map-and-details"` (Settings). The gear rail and dock always stay visible.

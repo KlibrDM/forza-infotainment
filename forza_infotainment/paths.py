@@ -47,5 +47,9 @@ def default_config_path() -> Path:
     return user_data_dir() / "config.json"
 
 
+def default_database_path() -> Path:
+    return user_data_dir() / "data.db"
+
+
 def log_dir() -> Path:
     return user_data_dir() / "logs"
