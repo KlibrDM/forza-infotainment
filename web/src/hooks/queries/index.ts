@@ -5,3 +5,5 @@ export * from "./useRadioStationsQuery";
 export * from "./useRegisterCarMutation";
 export * from "./useSaveCarStatsMutation";
 export * from "./useServerStatusQuery";
+export * from "./useStatsCarsQuery";
+export * from "./useStatsPageQuery";

@@ -10,7 +10,14 @@ import pytest
 
 from forza_infotainment.storage.car_list import CarListError, parse_car_list, split_year
 from forza_infotainment.storage.database import SCHEMA_VERSION, Database
-from forza_infotainment.storage.stats import STAT_COLUMNS, StatsError, parse_rating, parse_stats_update
+from forza_infotainment.storage.stats import (
+    STAT_COLUMNS,
+    StatsError,
+    StatsQuery,
+    parse_rating,
+    parse_stats_query,
+    parse_stats_update,
+)
 from forza_infotainment.storage.service import BUNDLED_CAR_LIST, CarService
 
 # ------------------------------------------------------------------ car list
@@ -153,6 +160,127 @@ def test_schema_matches_stat_fields(db: Database):
     assert columns == ["ordinal", "rating", *STAT_COLUMNS, "created_at", "updated_at"]
     primary_key = [row[1] for row in sorted(db.conn.execute("PRAGMA table_info(car_stats)"), key=lambda r: r[5]) if row[5]]
     assert primary_key == ["ordinal", "rating"]
+
+
+def test_stats_table_has_a_rating_index(db: Database):
+    indexes = {row[1]: row for row in db.conn.execute("PRAGMA index_list(car_stats)")}
+    assert "car_stats_rating" in indexes
+    columns = [row[2] for row in db.conn.execute("PRAGMA index_info(car_stats_rating)")]
+    assert columns == ["rating"]
+
+
+def test_v1_database_is_migrated_and_keeps_its_records(tmp_path: Path):
+    from forza_infotainment.storage.database import _MIGRATIONS
+
+    path = tmp_path / "data.db"
+    conn = sqlite3.connect(path)
+    conn.executescript(f"BEGIN; {_MIGRATIONS[1]} PRAGMA user_version = 1; COMMIT;")
+    conn.execute(
+        "INSERT INTO car_stats (ordinal, rating, top_speed_mps, created_at, updated_at) VALUES (7, 800, 50, 'x', 'x')"
+    )
+    conn.commit()
+    conn.close()
+    database = Database(path)
+    database.open()
+    assert database.conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
+    assert database.get_stats(7, 800).values["top_speed_mps"] == 50.0
+    database.close()
+
+
+def _seed_table(db: Database) -> None:
+    db.import_cars({1: "Alpha", 2: "bravo", 3: "Charlie"}, "bundled")
+    db.save_stats(1, 350, {"top_speed_mps": 40.0, "zero_sixty_time": 6.0})  # D
+    db.save_stats(1, 650, {"top_speed_mps": 60.0})  # A
+    db.save_stats(2, 750, {"top_speed_mps": 70.0, "zero_sixty_time": 3.0})  # S1
+    db.save_stats(3, 999, {"zero_sixty_time": 2.0})  # X, no top speed
+    db.save_stats(4, 920, {"top_speed_mps": 90.0})  # R, ordinal not in the list
+
+
+def _keys(page) -> list[tuple[int, int]]:
+    return [(row.ordinal, row.rating) for row, _ in page.rows]
+
+
+def test_query_stats_defaults_to_highest_rating_first(db: Database):
+    _seed_table(db)
+    page = db.query_stats(StatsQuery())
+    assert page.total == 5 and page.page == 1
+    assert _keys(page) == [(3, 999), (4, 920), (2, 750), (1, 650), (1, 350)]
+    assert [name for _, name in page.rows] == ["Charlie", None, "bravo", "Alpha", "Alpha"]
+
+
+def test_query_stats_filters_by_class_and_car(db: Database):
+    _seed_table(db)
+    assert _keys(db.query_stats(StatsQuery(classes=("D", "S1")))) == [(2, 750), (1, 350)]
+    assert _keys(db.query_stats(StatsQuery(classes=("X",)))) == [(3, 999)]
+    assert db.query_stats(StatsQuery(classes=("C", "B"))).total == 0
+    assert _keys(db.query_stats(StatsQuery(ordinal=1))) == [(1, 650), (1, 350)]
+    assert _keys(db.query_stats(StatsQuery(ordinal=1, classes=("A",)))) == [(1, 650)]
+    assert db.query_stats(StatsQuery(ordinal=99)).total == 0
+
+
+def test_query_stats_sorts_with_empty_values_last(db: Database):
+    _seed_table(db)
+    by_speed = db.query_stats(StatsQuery(sort="topSpeedMps", descending=True))
+    assert _keys(by_speed) == [(4, 920), (2, 750), (1, 650), (1, 350), (3, 999)]
+    by_speed_asc = db.query_stats(StatsQuery(sort="topSpeedMps", descending=False))
+    assert _keys(by_speed_asc) == [(1, 350), (1, 650), (2, 750), (4, 920), (3, 999)]
+    by_time = db.query_stats(StatsQuery(sort="zeroSixtyTime", descending=False))
+    assert _keys(by_time)[:3] == [(3, 999), (2, 750), (1, 350)]
+    by_name = db.query_stats(StatsQuery(sort="name", descending=False))  # case-insensitive, unknown last
+    assert _keys(by_name) == [(1, 650), (1, 350), (2, 750), (3, 999), (4, 920)]
+    assert _keys(db.query_stats(StatsQuery(sort="rating", descending=False)))[0] == (1, 350)
+
+
+def test_query_stats_pages(db: Database):
+    _seed_table(db)
+    first = db.query_stats(StatsQuery(page=1, page_size=2))
+    second = db.query_stats(StatsQuery(page=2, page_size=2))
+    third = db.query_stats(StatsQuery(page=3, page_size=2))
+    assert _keys(first) + _keys(second) + _keys(third) == _keys(db.query_stats(StatsQuery()))
+    assert third.total == 5 and len(third.rows) == 1
+    beyond = db.query_stats(StatsQuery(page=40, page_size=2))
+    assert beyond.page == 3 and _keys(beyond) == _keys(third)  # clamped to the last page
+    empty = db.query_stats(StatsQuery(classes=("C",), page=5))
+    assert empty.page == 1 and empty.rows == [] and empty.total == 0
+
+
+def test_stats_cars_lists_cars_with_records(db: Database):
+    _seed_table(db)
+    assert db.stats_cars() == [(1, "Alpha", 2), (2, "bravo", 1), (3, "Charlie", 1), (4, None, 1)]
+
+
+def test_parse_stats_query():
+    assert parse_stats_query({}) == StatsQuery()
+    query = parse_stats_query(
+        {"classes": "s1, a,,A", "ordinal": "2002", "sort": "quarterMileTime", "order": "asc", "page": "3", "pageSize": "50"}
+    )
+    assert query == StatsQuery(
+        classes=("S1", "A"), ordinal=2002, sort="quarterMileTime", descending=False, page=3, page_size=50
+    )
+    assert parse_stats_query({"classes": "", "ordinal": ""}) == StatsQuery()
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"classes": "Z"},
+        {"classes": "S3"},
+        {"sort": "top_speed_mps"},
+        {"sort": "rating; DROP TABLE cars"},
+        {"order": "up"},
+        {"page": "0"},
+        {"page": "-1"},
+        {"page": "1.5"},
+        {"pageSize": "101"},
+        {"pageSize": "0"},
+        {"ordinal": "0"},
+        {"ordinal": "abc"},
+        {"ordinal": "99999999999"},
+    ],
+)
+def test_parse_stats_query_rejects_bad_params(params):
+    with pytest.raises(StatsError):
+        parse_stats_query(params)
 
 
 def test_reopen_keeps_data_and_schema(tmp_path: Path):

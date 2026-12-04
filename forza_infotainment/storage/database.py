@@ -25,11 +25,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from forza_infotainment.storage.car_list import split_year
-from forza_infotainment.storage.stats import STAT_COLUMNS, format_stat
+from forza_infotainment.storage.stats import CLASS_PI_RANGES, SORT_COLUMNS, STAT_COLUMNS, StatsQuery, format_stat
 
 log = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 _LOG_VALUE_MAX = 80
 
 _MIGRATIONS: dict[int, str] = {
@@ -61,6 +61,10 @@ _MIGRATIONS: dict[int, str] = {
             PRIMARY KEY (ordinal, rating)
         );
     """,
+    # The Car stats table filters by rating (class) across every car; the primary key starts with the ordinal.
+    2: """
+        CREATE INDEX car_stats_rating ON car_stats (rating);
+    """,
 }
 
 
@@ -91,6 +95,17 @@ class StatRow:
 
 
 _STAT_SELECT = f"SELECT ordinal, rating, {', '.join(STAT_COLUMNS)}, created_at, updated_at FROM car_stats"
+_STAT_JOIN_SELECT = (
+    f"SELECT s.ordinal, s.rating, {', '.join(f's.{c}' for c in STAT_COLUMNS)}, s.created_at, s.updated_at, c.name"
+    " FROM car_stats s LEFT JOIN cars c ON c.ordinal = s.ordinal"
+)
+
+
+@dataclass(frozen=True)
+class StatsPage:
+    rows: list[tuple[StatRow, str | None]]  # (row, car name or None when the list doesn't know the ordinal)
+    total: int  # rows matching the filters, on every page
+    page: int  # the page returned (clamped to the last page)
 
 
 class Database:
@@ -268,6 +283,52 @@ class Database:
     def list_stats(self) -> list[StatRow]:
         rows = self.conn.execute(f"{_STAT_SELECT} ORDER BY updated_at DESC, ordinal, rating")
         return [StatRow.from_row(row) for row in rows]
+
+    def query_stats(self, query: StatsQuery) -> StatsPage:
+        """One page of records (every car and rating), filtered and sorted in SQL.
+
+        Empty values sort last in both directions; ties fall back to the car name, then the highest rating. A page
+        past the end returns the last page.
+        """
+        where: list[str] = []
+        args: list[object] = []
+        if query.classes:
+            where.append("(" + " OR ".join("s.rating BETWEEN ? AND ?" for _ in query.classes) + ")")
+            for cls in query.classes:
+                args.extend(CLASS_PI_RANGES[cls])
+        if query.ordinal is not None:
+            where.append("s.ordinal = ?")
+            args.append(query.ordinal)
+        where_sql = f" WHERE {' AND '.join(where)}" if where else ""
+
+        total = self.conn.execute(
+            f"SELECT COUNT(*) FROM car_stats s LEFT JOIN cars c ON c.ordinal = s.ordinal{where_sql}", args
+        ).fetchone()[0]
+        last_page = max(1, -(-total // query.page_size))
+        page = min(query.page, last_page)
+
+        # The sort expression comes from the SORT_COLUMNS allowlist, never from the request.
+        expr = SORT_COLUMNS[query.sort]
+        direction = "DESC" if query.descending else "ASC"
+        order = f"({expr}) IS NULL, {expr} {direction}, c.name IS NULL, c.name COLLATE NOCASE, s.rating DESC, s.ordinal"
+        rows = self.conn.execute(
+            f"{_STAT_JOIN_SELECT}{where_sql} ORDER BY {order} LIMIT ? OFFSET ?",
+            (*args, query.page_size, (page - 1) * query.page_size),
+        )
+        return StatsPage(
+            rows=[(StatRow.from_row(row[:-1]), row[-1]) for row in rows],
+            total=total,
+            page=page,
+        )
+
+    def stats_cars(self) -> list[tuple[int, str | None, int]]:
+        """Every car with saved records: (ordinal, name or None, number of ratings), by name, unknown cars last."""
+        return list(
+            self.conn.execute(
+                """SELECT s.ordinal, c.name, COUNT(*) FROM car_stats s LEFT JOIN cars c ON c.ordinal = s.ordinal
+                   GROUP BY s.ordinal ORDER BY c.name IS NULL, c.name COLLATE NOCASE, s.ordinal"""
+            )
+        )
 
 
 def _describe(column: str, value: float | None, previous: float | None) -> str:

@@ -162,6 +162,24 @@ tab; the screen reads a per-frame copy from `dragyStore` (not persisted). Right 
 records, so a record set from another screen is respected. Run logic and record rules are pure and tested
 (`features/dragy/lib/`).
 
+**Car stats** (dock, bar chart icon, after Dragy) shows the saved records, and supports split view:
+
+- At the top, the **current car** (the last car seen driving, kept while the game is paused: `telemetryStore.lastCar`)
+  with one card per record at its current rating (PI): 0-60 mph, 0-100 mph, quarter mile, quarter mile speed, top
+  speed. Records it has not set yet show "--".
+- Below, **All records**: one row per car and rating, from `GET /api/stats/query`. The host filters, sorts and pages
+  in SQL, so the screen only ever loads one page (10 rows).
+  - **Class checkboxes** (D, C, B, A, S1, S2, R, X): none checked shows every class; checking some shows only those
+    (by PI, using the FH6 ranges below).
+  - **Car dropdown**: All cars (default), Current car, then every car that has records (`GET /api/stats/cars`).
+  - **Every column sorts**: tap a header to sort, tap again to flip. A new column starts best first (shortest time,
+    highest speed), names A-Z, dates newest first. Default: rating, highest first. Missing records always sort last.
+  - Changing a filter or the sort goes back to page 1. The row of the current car at its current rating is
+    highlighted. The table scrolls sideways when the screen is narrow (split view).
+- Saving a record (Dragy) invalidates the Car stats queries, so the table is fresh when it is next shown.
+
+Sorting, filter and paging helpers are pure and tested (`features/carStats/lib/`).
+
 **Restored after a refresh:** the open dock screen and the split view choice are remembered (`uiStore`, `fi.ui` in
 localStorage), so reloading the page reopens the same screen in the same layout. An unknown screen id (for example
 after an update renames one) opens nothing; see `features/screens/lib/screenLayout.ts`. Map calibration mode is not
@@ -212,6 +230,7 @@ src/
                        shift rules and gear-change sequencing (+ tests)
     stats/             Live stats screen (grouped telemetry statistics)
     dragy/             Dragy timer: DragyTracker (headless), screen, run timing and record rules (+ tests)
+    carStats/          Car stats screen: current car's records, filterable / sortable / paged records table
     map/               Leaflet map, car marker, trail, follow, calibration UI
     radio/             RadioEngine (headless audio), MiniPlayer, DockVolume, RadioScreen
     screens/           screen registry, overlay host, placeholder screens
@@ -283,6 +302,7 @@ telemetry on its own.
 - The vehicle panel shows the car's name, or "Car #1234" while loading, for cars the list doesn't know, or when the
   host is older than this feature.
 - The **Dragy** screen (above) sets the records and shows them, per rating.
+- The **Car stats** screen (above) lists every car's records with filters, sorting and paging done by the host.
 
 ## Register Car
 

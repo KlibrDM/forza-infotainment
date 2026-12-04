@@ -13,7 +13,7 @@ export function withStatsRow(rows: CarStats[], row: CarStats): CarStats[] {
 
 /**
  * Saves records for a car at one rating. On success the car's cached query gets the row the host stored, so what
- * the screen shows is exactly what is in the database.
+ * the screen shows is exactly what is in the database, and the Car stats queries are refetched when next used.
  */
 export function useSaveCarStatsMutation() {
   const queryClient = useQueryClient();
@@ -27,6 +27,8 @@ export function useSaveCarStatsMutation() {
       } else {
         void queryClient.invalidateQueries({ queryKey: key }); // not cached yet: load name + stats together
       }
+      // The Car stats table and its car list are built from every car's records.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.stats.all });
     },
   });
 }

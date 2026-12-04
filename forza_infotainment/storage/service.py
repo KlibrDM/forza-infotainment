@@ -6,7 +6,7 @@
   it, so the screen and the database never disagree; the host does not record anything
   from telemetry itself).
 * Optionally downloads the newest car list from the community gist once a week.
-* Answers the ``/api/cars`` and ``/api/stats`` requests.
+* Answers the ``/api/cars`` and ``/api/stats`` requests (including the Car stats screen's paged table).
 
 SQLite calls are blocking, so they all run on one dedicated worker thread (never on
 the loop thread, and never on two threads at once). The status attributes below are
@@ -31,7 +31,7 @@ import aiohttp
 from forza_infotainment import APP_NAME, __version__
 from forza_infotainment.storage.car_list import MAX_BYTES, MIN_REMOTE_ENTRIES, CarListError, parse_car_list
 from forza_infotainment.storage.database import Database, ImportResult, StatRow, utc_now
-from forza_infotainment.storage.stats import STAT_FIELDS
+from forza_infotainment.storage.stats import STAT_FIELDS, StatsQuery
 
 log = logging.getLogger(__name__)
 T = TypeVar("T")
@@ -201,6 +201,21 @@ class CarService:
     async def list_stats(self) -> list[dict[str, Any]]:
         rows = await self._run(self._db.list_stats)
         return [{"ordinal": row.ordinal, "name": self.names.get(row.ordinal), **_stats_json(row)} for row in rows]
+
+    async def query_stats(self, query: StatsQuery) -> dict[str, Any]:
+        """One page of the records table (``GET /api/stats/query``), filtered, sorted and paged in SQL."""
+        result = await self._run(self._db.query_stats, query)
+        return {
+            "rows": [{"ordinal": row.ordinal, "name": name, **_stats_json(row)} for row, name in result.rows],
+            "total": result.total,
+            "page": result.page,
+            "pageSize": query.page_size,
+        }
+
+    async def stats_cars(self) -> list[dict[str, Any]]:
+        """Cars that have saved records (``GET /api/stats/cars``), by name."""
+        rows = await self._run(self._db.stats_cars)
+        return [{"ordinal": o, "name": n, "ratings": count} for o, n, count in rows]
 
     def list_status(self) -> dict[str, Any]:
         return {

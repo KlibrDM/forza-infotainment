@@ -187,6 +187,27 @@ def test_car_api_stores_stats_from_the_web_app_only(backend: Backend):
                     (2002, 850, "2012 Nissan GT-R"),
                 ]
 
+            # Paged table for the Car stats screen
+            async with s.get(base + "/api/stats/query") as r:
+                body = await r.json()
+                assert r.status == 200
+                assert (body["total"], body["page"], body["pageSize"]) == (2, 1, 20)
+                assert [(x["ordinal"], x["rating"], x["name"]) for x in body["rows"]] == [
+                    (2002, 850, "2012 Nissan GT-R"),
+                    (2002, 700, "2012 Nissan GT-R"),
+                ]
+                assert set(body["rows"][0]) == {"ordinal", "name", "rating", *saved}
+            query = "/api/stats/query?classes=A&ordinal=2002&sort=topSpeedMps&order=asc&pageSize=5"
+            async with s.get(base + query) as r:
+                body = await r.json()
+                assert [x["rating"] for x in body["rows"]] == [700] and body["total"] == 1
+            async with s.get(base + "/api/stats/query?classes=Q") as r:
+                assert r.status == 400 and "error" in await r.json()
+            async with s.get(base + "/api/stats/query?sort=nope") as r:
+                assert r.status == 400
+            async with s.get(base + "/api/stats/cars") as r:
+                assert (await r.json())["cars"] == [{"ordinal": 2002, "name": "2012 Nissan GT-R", "ratings": 2}]
+
             # Bad writes
             cases = [
                 ({"json": {"topSpeed": 1}}, 400),  # unknown record

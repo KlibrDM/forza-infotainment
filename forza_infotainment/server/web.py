@@ -12,7 +12,7 @@ from aiohttp import hdrs, web
 
 from forza_infotainment.server.hub import TelemetryHub, origin_matches_host
 from forza_infotainment.storage import CarService
-from forza_infotainment.storage.stats import StatsError, parse_rating, parse_stats_update
+from forza_infotainment.storage.stats import StatsError, parse_rating, parse_stats_query, parse_stats_update
 
 log = logging.getLogger(__name__)
 
@@ -116,6 +116,8 @@ class WebServer:
         app.router.add_get("/api/cars/{ordinal}", self._api_car)
         app.router.add_put("/api/cars/{ordinal}/stats/{rating}", self._api_put_stats)
         app.router.add_get("/api/stats", self._api_stats)
+        app.router.add_get("/api/stats/query", self._api_stats_query)
+        app.router.add_get("/api/stats/cars", self._api_stats_cars)
         # Unknown /api paths are API errors, not the SPA shell.
         app.router.add_route("*", "/api/{tail:.*}", self._api_not_found)
         app.router.add_get("/{tail:.*}", self._static)
@@ -213,6 +215,20 @@ class WebServer:
     async def _api_stats(self, request: web.Request) -> web.Response:
         cars = self._car_service()
         return web.json_response({"cars": await cars.list_stats()}, headers=NO_CACHE)
+
+    async def _api_stats_query(self, request: web.Request) -> web.Response:
+        """One page of records for the Car stats table: filtered by class and car, sorted, paged (see
+        ``parse_stats_query``)."""
+        try:
+            query = parse_stats_query(request.query)
+        except StatsError as exc:
+            raise _json_error(web.HTTPBadRequest, str(exc)) from None
+        cars = self._car_service()
+        return web.json_response(await cars.query_stats(query), headers=NO_CACHE)
+
+    async def _api_stats_cars(self, request: web.Request) -> web.Response:
+        cars = self._car_service()
+        return web.json_response({"cars": await cars.stats_cars()}, headers=NO_CACHE)
 
     async def _api_not_found(self, request: web.Request) -> web.Response:
         raise web.HTTPNotFound(text='{"error": "not found"}', content_type="application/json")
