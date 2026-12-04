@@ -105,6 +105,11 @@ type Point = { t: number; speed: number };
 /** Advances the state by one telemetry sample. Returns the same object when nothing changed. */
 export function stepDragy(state: DragyState, sample: DragySample): DragyState {
   const { t, clock, ordinal, rating } = sample;
+  // The reset deadline runs on the local clock, so check it on every sample, paused ones too: otherwise a pause that
+  // outlasts it, followed by a first packet that already shows movement, would carry the old run on.
+  if (state.run?.stillSince != null && clock - state.run.stillSince >= RESET_AFTER_S) {
+    state = { ...state, ready: true, run: null };
+  }
   if (!sample.live || ordinal <= 0 || !Number.isFinite(t) || !Number.isFinite(sample.speed)) return state;
 
   const prev = state.last;

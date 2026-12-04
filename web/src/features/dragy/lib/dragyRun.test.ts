@@ -106,6 +106,17 @@ describe("stepDragy", () => {
     expect(run.topSpeed!.speedMps).toBe(60);
   });
 
+  it("resets a stopped run when a pause outlasts the reset delay, even if the car is rolling on resume", () => {
+    let s = drive(INITIAL_DRAGY_STATE, 0, 1, () => 0);
+    s = drive(s, 1, 3, (t) => 10 * (t - 1)); // to 30 m/s
+    s = drive(s, 4, 2, (t) => Math.max(0, 30 - 20 * (t - 4))); // stopped at t = 5.5
+    expect(s.run?.stillSince).not.toBeNull();
+    for (let i = 1; i <= 300; i++) s = stepDragy(s, sample(6 + i / HZ, 0, { live: false })); // paused for 5 s
+    expect(s.run).toBeNull(); // reset during the pause, as the countdown showed
+    s = stepDragy(s, sample(11.1, 0.5)); // first packet after the pause: already rolling
+    expect(s.run).toBeNull(); // not appended to the old run; the launch itself was not seen, so no new run either
+  });
+
   it("ignores paused samples", () => {
     let s = drive(INITIAL_DRAGY_STATE, 0, 1, () => 0);
     const paused = stepDragy(s, sample(1.1, 0, { live: false }));
