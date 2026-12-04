@@ -173,6 +173,15 @@ Car database endpoints (same origin only, like the rest of the API; `503` if the
 | `GET /api/cars/{ordinal}`                | `{ordinal, name, year, known, stats}`; `name` is `null` for ordinals the list doesn't know |
 | `PUT /api/cars/{ordinal}/stats/{rating}` | Saves records for that car at that rating, e.g. `{"topSpeedMps": 75.2}`; returns the row   |
 | `GET /api/stats`                         | `{cars: [{ordinal, name, rating, ...records, createdAt, updatedAt}]}`, most recent first  |
+| `GET /api/stats/query`                   | One page of records, filtered and sorted (below): `{rows, total, page, pageSize}`        |
+| `GET /api/stats/cars`                    | Cars that have records, by name: `{cars: [{ordinal, name, ratings}]}`                     |
+
+`GET /api/stats/query` takes these query parameters (all optional; anything invalid is a `400`):
+`classes` (comma-separated FH6 classes, e.g. `A,S1`; empty = all), `ordinal` (one car), `sort` (`rating`, `name`,
+`topSpeedMps`, `zeroSixtyTime`, `zeroHundredTime`, `quarterMileTime`, `quarterMileSpeedMps` or `updatedAt`; default
+`rating`), `order` (`asc` or `desc`, default `desc`), `page` (from 1; a page past the end returns the last page) and
+`pageSize` (1-100, default 20). Each row is `{ordinal, name, rating, ...records, createdAt, updatedAt}`; empty
+records sort last in both orders. The web app's **Car stats** screen uses it.
 
 Records are kept per car **and rating**: `rating` is the car's performance index (PI, 0-1000), since upgrades change
 what a car can do. `stats` is a list with one row per rating, lowest
@@ -208,7 +217,8 @@ The host keeps a small SQLite database at `%APPDATA%\ForzaInfotainment\data.db` 
 - **Your records.** While it is open, the web app's **Dragy** screen times 0-60 mph, 0-100 mph, the quarter mile and the top speed,
   decides what is a record for the car at its current rating (PI), and saves it with
   `PUT /api/cars/{ordinal}/stats/{rating}`. The host stores exactly what it receives and records nothing from telemetry
-  by itself, so the screen and the database never disagree.
+  by itself, so the screen and the database never disagree. The **Car stats** screen lists them all, with class and
+  car filters, sorting and paging done in SQL (schema v2 adds an index on the rating for the class filter).
 - **Logging.** Every database write is logged as a `DB write: ...` line on the desktop app's **Logs** page and in
   `app.log`: schema migrations, car list imports, bookkeeping values, and each record saved by the web app (with the
   previous value).
@@ -293,7 +303,7 @@ forza_infotainment/
     listener.py       Asyncio UDP listener + stats
   server/
     hub.py            WebSocket fan-out with rate limiting
-    web.py            aiohttp: static web app, /ws, /api/status, /api/cars, /api/stats, record writes
+    web.py            aiohttp: static web app, /ws, /api/status, /api/cars, /api/stats(/query, /cars), record writes
   storage/
     car_list.py       Car list parsing and validation (pure)
     database.py       SQLite schema, migrations, car import rules, records

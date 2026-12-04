@@ -3,6 +3,7 @@ import {
   CalendarDays,
   Camera,
   CarFront,
+  ChartBarIncreasing,
   LayoutGrid,
   Phone,
   Radio,
@@ -42,6 +43,13 @@ export const SCREENS: Record<ScreenId, ScreenDefinition> = {
     coverage: "map",
     splittable: true,
     component: lazy(() => import("@/features/dragy/DragyScreen").then((m) => ({ default: m.DragyScreen }))),
+  },
+  "car-stats": {
+    title: "Car stats",
+    icon: ChartBarIncreasing,
+    coverage: "map",
+    splittable: true,
+    component: lazy(() => import("@/features/carStats/CarStatsScreen").then((m) => ({ default: m.CarStatsScreen }))),
   },
   media: {
     title: "Media",

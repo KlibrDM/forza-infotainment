@@ -42,3 +42,40 @@ export type CarInfo = {
   /** One entry per rating with saved records, lowest rating first. Empty when nothing was saved yet. */
   stats: CarStats[];
 };
+
+/** FH6 performance classes, lowest first (rating ranges in `classFromPi` and CLASS_PI_RANGES in stats.py). */
+export const CAR_CLASSES = ["D", "C", "B", "A", "S1", "S2", "R", "X"] as const;
+export type CarClass = (typeof CAR_CLASSES)[number];
+
+/** Sortable columns of GET /api/stats/query (SORT_COLUMNS in forza_infotainment/storage/stats.py). */
+export type StatsSortKey = "name" | "rating" | keyof CarRecords | "updatedAt";
+export type SortOrder = "asc" | "desc";
+
+/** Query of GET /api/stats/query. Records with no value sort last in both orders. */
+export type StatsQueryParams = {
+  /** Only these classes; empty = every class. */
+  classes: CarClass[];
+  /** Only this car; undefined = every car. */
+  ordinal?: number;
+  sort: StatsSortKey;
+  order: SortOrder;
+  /** 1-based. A page past the end returns the last page. */
+  page: number;
+  /** 1-100. */
+  pageSize: number;
+};
+
+/** One row of the records table: a car at one rating. `name` is null for ordinals the car list doesn't know yet. */
+export type StatsTableRow = CarStats & { ordinal: number; name: string | null };
+
+/** GET /api/stats/query. `page` is the page returned (clamped to the last page). */
+export type StatsPage = {
+  rows: StatsTableRow[];
+  /** Rows matching the filters, on every page. */
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+/** GET /api/stats/cars: a car with saved records and how many ratings it has records at. */
+export type StatsCar = { ordinal: number; name: string | null; ratings: number };

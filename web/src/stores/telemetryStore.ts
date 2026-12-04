@@ -8,6 +8,9 @@ export const STALE_AFTER_MS = 2_000;
 const TRAIL_MAX_POINTS = 1_500;
 const TRAIL_MIN_STEP_M = 3;
 
+/** A car as the records know it: ordinal plus rating (PI). */
+export type DrivenCar = { ordinal: number; rating: number };
+
 type TelemetryState = {
   connection: ConnectionState;
   packet: TelemetryPacket | null;
@@ -16,6 +19,11 @@ type TelemetryState = {
   lastPacketAt: number | null;
   /** Recent driven path in world coordinates (for the map breadcrumb). */
   trail: WorldPoint[];
+  /**
+   * The last car seen driving (game not paused, a car loaded). Kept while paused or disconnected, since paused
+   * packets are zeroed. Replaced only when the car or its rating changes, so subscribers re-render only then.
+   */
+  lastCar: DrivenCar | null;
 
   /**
    * Sends a message to the host over the WebSocket owned by `TelemetryConnection`.
@@ -41,6 +49,7 @@ export const useTelemetryStore = create<TelemetryState>()((set, get) => ({
   seq: 0,
   lastPacketAt: null,
   trail: [],
+  lastCar: null,
 
   sendToHost: () => false,
   setSender: (send) => set({ sendToHost: send ?? (() => false) }),
@@ -49,6 +58,13 @@ export const useTelemetryStore = create<TelemetryState>()((set, get) => ({
 
   ingestPacket: (packet, seq) => {
     const update: Partial<TelemetryState> = { packet, seq, lastPacketAt: Date.now() };
+
+    if (packet.isRaceOn && packet.carOrdinal > 0) {
+      const last = get().lastCar;
+      if (last?.ordinal !== packet.carOrdinal || last.rating !== packet.carPerformanceIndex) {
+        update.lastCar = { ordinal: packet.carOrdinal, rating: packet.carPerformanceIndex };
+      }
+    }
 
     if (packet.positionX !== undefined && packet.positionZ !== undefined && packet.isRaceOn) {
       const trail = get().trail;
