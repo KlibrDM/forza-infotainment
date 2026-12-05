@@ -13,6 +13,7 @@ requires-python = ">=3.10"
 dependencies = [
     "aiohttp>=3.9,<4",
     "PySide6-Essentials>=6.6",
+    "PySide6-Addons>=6.6",  # Qt Multimedia (radio playback on the host)
 ]
 
 [project.optional-dependencies]

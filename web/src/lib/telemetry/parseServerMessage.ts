@@ -1,3 +1,4 @@
+import type { RadioStatus } from "@/types/radio";
 import type { ServerMessage } from "@/types/telemetry";
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -5,6 +6,8 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 const isStatus = (value: unknown): boolean =>
   isObject(value) && isObject(value.udp) && isObject(value.server);
+
+const RADIO_STATUSES: readonly unknown[] = ["idle", "loading", "playing", "error"];
 
 const isPacket = (value: unknown): boolean =>
   isObject(value) && typeof value.format === "string" && isObject(value.derived);
@@ -32,6 +35,10 @@ export function parseServerMessage(raw: string): ServerMessage | null {
       return isStatus(message.status) ? (message as ServerMessage) : null;
     case "telemetry":
       return Number.isFinite(message.seq) && isPacket(message.data) ? (message as ServerMessage) : null;
+    case "radio":
+      return RADIO_STATUSES.includes(message.status) && (message.url === null || typeof message.url === "string")
+        ? { type: "radio", status: message.status as RadioStatus, url: message.url }
+        : null;
     case "pong":
       return { type: "pong" };
     default:

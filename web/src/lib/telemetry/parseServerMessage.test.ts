@@ -12,6 +12,12 @@ describe("parseServerMessage", () => {
     expect(parse({ type: "status", status })?.type).toBe("status");
     expect(parse({ type: "telemetry", seq: 7, data: packet })).toEqual({ type: "telemetry", seq: 7, data: packet });
     expect(parse({ type: "pong" })).toEqual({ type: "pong" });
+    expect(parse({ type: "radio", status: "playing", url: "https://a.example/s" })).toEqual({
+      type: "radio",
+      status: "playing",
+      url: "https://a.example/s",
+    });
+    expect(parse({ type: "radio", status: "idle", url: null })).toEqual({ type: "radio", status: "idle", url: null });
   });
 
   it.each([
@@ -24,6 +30,8 @@ describe("parseServerMessage", () => {
     ["telemetry with a string seq", JSON.stringify({ type: "telemetry", seq: "1", data: packet })],
     ["telemetry without derived", JSON.stringify({ type: "telemetry", seq: 1, data: { format: "fh_dash" } })],
     ["status without a status", JSON.stringify({ type: "status" })],
+    ["radio with an unknown status", JSON.stringify({ type: "radio", status: "paused", url: null })],
+    ["radio without a url", JSON.stringify({ type: "radio", status: "idle" })],
     ["hello with a partial status", JSON.stringify({ type: "hello", version: "1", status: { udp: {} } })],
   ])("rejects %s", (_label, raw) => {
     expect(parseServerMessage(raw)).toBeNull();

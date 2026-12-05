@@ -17,6 +17,7 @@ from typing import Any, Coroutine, TypeVar
 
 from forza_infotainment import __version__
 from forza_infotainment.config import AppConfig
+from forza_infotainment.host_radio import NullRadioPlayer, RadioPlayer
 from forza_infotainment.keyboard import KeyPresser, default_keyboard
 from forza_infotainment.netinfo import display_host, lan_ips
 from forza_infotainment.server import TelemetryHub, WebServer
@@ -62,9 +63,13 @@ class Snapshot:
 
 
 class Backend:
-    def __init__(self, config: AppConfig, keyboard: KeyPresser | None = None) -> None:
+    def __init__(
+        self, config: AppConfig, keyboard: KeyPresser | None = None, radio: RadioPlayer | None = None
+    ) -> None:
         self.config = config
         self.keyboard = keyboard if keyboard is not None else default_keyboard()
+        # The Qt front end passes its player; headless runs can't play audio.
+        self.radio = radio if radio is not None else NullRadioPlayer()
         self._loop: asyncio.AbstractEventLoop | None = None
         self._thread: threading.Thread | None = None
         self._ready = threading.Event()
@@ -118,7 +123,7 @@ class Backend:
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
         self._loop = loop
-        self.hub = TelemetryHub(self._status_dict, self.config.ws_max_rate_hz, self.keyboard)
+        self.hub = TelemetryHub(self._status_dict, self.config.ws_max_rate_hz, self.keyboard, self.radio)
         self.listener = TelemetryListener(self._on_packet, self.config.packet_format)
         self.cars = CarService(
             self.config.resolved_database_path(),
@@ -235,6 +240,7 @@ class Backend:
                 "lanUrls": [f"http://{ip}:{port}" for ip in lan_ips()],
             },
             "input": {"keyRelay": self.keyboard.available},
+            "audio": {"hostRadio": self.radio.available},
         }
 
     def snapshot(self) -> Snapshot:

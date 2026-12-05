@@ -2,6 +2,7 @@
  * Shapes of the messages pushed by the Python app over the WebSocket.
  * Field names mirror `forza_infotainment/telemetry/packet.py`.
  */
+import type { RadioStatus } from "@/types/radio";
 
 export const WHEELS = ["FrontLeft", "FrontRight", "RearLeft", "RearRight"] as const;
 export type Wheel = (typeof WHEELS)[number];
@@ -128,18 +129,33 @@ export type ServerStatus = {
     /** True when the host can simulate key presses (Windows only). */
     keyRelay: boolean;
   };
+  /** Absent on hosts older than radio playback on the host. */
+  audio?: {
+    /** True when the host can play the radio itself (the desktop app; not `--headless`). */
+    hostRadio: boolean;
+  };
 };
+
+/** What the host's radio player is doing (`forza_infotainment/host_radio.py`). */
+export type HostRadioState = { status: RadioStatus; url: string | null };
 
 export type ServerMessage =
   | { type: "hello"; version: string; status: ServerStatus }
   | { type: "telemetry"; seq: number; data: TelemetryPacket }
   | { type: "status"; status: ServerStatus }
+  /** Sent right after `hello` and whenever the host radio player changes. */
+  | ({ type: "radio" } & HostRadioState)
   | { type: "pong" };
 
 /** Messages the web app sends to the Python app. */
 export type ClientMessage =
   | { type: "ping" }
   /** Relayed by the host as a simulated key press: a single letter or digit. */
-  | { type: "keyPress"; key: string };
+  | { type: "keyPress"; key: string }
+  /**
+   * Settings → Features → Play radio on the host PC: what the host should play. `url: null` stops it.
+   * `volume` is 0..1 (linear, like `HTMLMediaElement.volume`).
+   */
+  | { type: "radio"; url: string | null; volume: number; muted: boolean };
 
 export type ConnectionState = "connecting" | "open" | "closed";

@@ -53,6 +53,10 @@ convertible / track / drift button are hidden, the gear knob still shows the gea
 auto gearbox off, so ticking it again later never resumes shifting on its own. The page lists what it enables and warns
 when the host reports it can't press keys.
 
+**Play radio on the host PC (Settings → Features):** `settingsStore.radioOnHost` (`fi.settings` v4, default off, per
+device). While on, the radio makes no sound on this device; see [Radio](#radio). The page warns when the host reports it
+can't play audio (`status.audio.hostRadio`, false on a `--headless` host).
+
 **Gear rail:** a dot-matrix strip (`.dot-matrix` in `index.css`) with the AUTO toggle on top and, right below it, a drag
 selector (`features/gearbox/components/GearSelector.tsx`, built on `@dnd-kit/core`). The knob shows the current gear and
 sits in the **[D]** slot for drive gears, the **[R]** slot for reverse and the middle for neutral ("P" with no game data).
@@ -308,6 +312,21 @@ needs internet access for the radio.
 
 The `RadioEngine` is mounted at the app root, so opening or closing screens never stops playback. It still supports
 `kind: "embed"` stations (hidden iframe) for custom sources.
+
+**On the host PC:** with Settings → Features → **Play radio on the host PC** on, `RadioEngine` leaves its `<audio>`
+idle and `features/radio/hooks/useHostRadio.ts` sends the radio store's wanted state to the host instead
+(`{"type":"radio","url","volume","muted"}` through `telemetryStore.sendToHost`; `url: null` stops). The UI is
+unchanged: the mini player, Media screen and dock volume still only talk to `radioStore`. The host reports its player
+(`{"type":"radio","status","url"}`, kept in `telemetryStore.hostRadio`), which drives the store's loading / playing /
+error status. Rules (`features/radio/lib/hostRadio.ts`, + tests):
+
+- Play, pause and station changes are sent at once; volume drags at most every 150 ms (the last value always arrives).
+- A freshly connected (or reloaded) screen never sends a stop first, so it can't silence what the host already plays.
+  If the host's first report says it plays this screen's selected station, the screen shows it as playing.
+- Reports for another station, and `idle` reports, are ignored, so a pause on one screen doesn't pause the others.
+- Turning the setting off stops the host if this screen had started it, and playback moves back to this device.
+- Only direct streams can play on the host (embeds can't), and a host without audio (`--headless`) answers with an error
+  toast.
 
 ## Car names and records
 
