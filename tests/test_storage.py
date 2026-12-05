@@ -1,4 +1,4 @@
-"""Car list parsing, SQLite import rules, record validation and the car service."""
+"""Car list and feature list parsing, SQLite import rules, record validation and the car service."""
 
 import asyncio
 import json
@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from forza_infotainment.storage.car_features import CarFeaturesError, parse_car_features
 from forza_infotainment.storage.car_list import CarListError, parse_car_list, split_year
 from forza_infotainment.storage.database import SCHEMA_VERSION, Database
 from forza_infotainment.storage.stats import (
@@ -18,7 +19,7 @@ from forza_infotainment.storage.stats import (
     parse_stats_query,
     parse_stats_update,
 )
-from forza_infotainment.storage.service import BUNDLED_CAR_LIST, CarService
+from forza_infotainment.storage.service import BUNDLED_CAR_FEATURES, BUNDLED_CAR_LIST, CarService
 
 # ------------------------------------------------------------------ car list
 
@@ -66,6 +67,46 @@ def test_bundled_list_is_valid():
     parsed = parse_car_list(BUNDLED_CAR_LIST.read_bytes(), min_entries=300)
     assert parsed.cars[2002] == "2012 Nissan GT-R"
     assert (BUNDLED_CAR_LIST.parent / "fh6_car_ordinals.LICENSE.txt").is_file()
+
+
+# -------------------------------------------------------------- car features
+
+
+def test_bundled_features_are_valid_and_name_known_cars():
+    features = parse_car_features(BUNDLED_CAR_FEATURES.read_bytes())
+    assert features[3823] == "convertible"  # 2022 Mazda MX-5 RF
+    assert features[3629] == "track"  # 2021 Toyota GR Yaris
+    assert features[3827] == "drift"  # 2023 Hyundai Ioniq 5 N
+    known = parse_car_list(BUNDLED_CAR_LIST.read_bytes()).cars
+    assert set(features) <= set(known)
+
+
+def test_parse_car_features():
+    assert parse_car_features('{"3823": "convertible", " 3629 ": "track", "3827": "drift"}') == {
+        3823: "convertible",
+        3629: "track",
+        3827: "drift",
+    }
+    assert parse_car_features(b"\xef\xbb\xbf{}") == {}  # BOM, empty list
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "not json",
+        '["3823"]',
+        '{"abc": "convertible"}',
+        '{"0": "convertible"}',
+        '{"-5": "track"}',
+        '{"3823": "roof"}',
+        '{"3823": true}',
+        '{"3823": "Convertible"}',
+        '{"3823": "convertible", "03823": "track"}',
+    ],
+)
+def test_parse_car_features_rejects_bad_files(raw):
+    with pytest.raises(CarFeaturesError):
+        parse_car_features(raw)
 
 
 # ------------------------------------------------------------------ database
@@ -167,6 +208,42 @@ def test_stats_table_has_a_rating_index(db: Database):
     assert "car_stats_rating" in indexes
     columns = [row[2] for row in db.conn.execute("PRAGMA index_info(car_stats_rating)")]
     assert columns == ["rating"]
+
+
+def test_car_features_are_replaced_and_logged(db: Database, caplog: pytest.LogCaptureFixture):
+    caplog.set_level(logging.INFO, logger="forza_infotainment.storage.database")
+    db.replace_car_features({1: "convertible", 2: "track"})
+    db.replace_car_features({2: "convertible", 3: "drift"})
+    assert db.car_feature(1) is None
+    assert db.car_feature(2) == "convertible"
+    assert db.car_feature(3) == "drift"
+    lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("DB write: car_features")]
+    assert lines == [
+        "DB write: car_features <- bundled list of 2 (1 convertible, 1 track, 0 drift): 2 added, 0 changed, 0 removed",
+        "DB write: car_features <- bundled list of 2 (1 convertible, 0 track, 1 drift): 1 added, 1 changed, 1 removed",
+    ]
+
+
+def test_v3_car_features_are_migrated_to_accept_drift(tmp_path: Path):
+    from forza_infotainment.storage.database import _MIGRATIONS
+
+    path = tmp_path / "data.db"
+    conn = sqlite3.connect(path)
+    steps = " ".join(_MIGRATIONS[v] for v in (1, 2, 3))
+    conn.executescript(f"BEGIN; {steps} PRAGMA user_version = 3; COMMIT;")
+    conn.execute("INSERT INTO car_features (ordinal, type) VALUES (3823, 'convertible')")
+    conn.commit()
+    with pytest.raises(sqlite3.IntegrityError):  # v3 refused new types
+        conn.execute("INSERT INTO car_features (ordinal, type) VALUES (3827, 'drift')")
+    conn.close()
+
+    database = Database(path)
+    database.open()
+    assert database.conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
+    assert database.car_feature(3823) == "convertible"
+    database.replace_car_features({3823: "convertible", 3827: "drift"})
+    assert database.car_feature(3827) == "drift"
+    database.close()
 
 
 def test_v1_database_is_migrated_and_keeps_its_records(tmp_path: Path):
@@ -399,12 +476,19 @@ class FakeFetch:
         return self.responses.pop(0)
 
 
-def make_service(tmp_path: Path, fetch=None, bundled: Path | None = None) -> CarService:
+def features_file(tmp_path: Path, features: dict[str, str]) -> Path:
+    path = tmp_path / "features.json"
+    path.write_text(json.dumps(features), encoding="utf-8")
+    return path
+
+
+def make_service(tmp_path: Path, fetch=None, bundled: Path | None = None, features: Path | None = None) -> CarService:
     return CarService(
         tmp_path / "data.db",
         "https://example.invalid/cars.json",
         auto_update=lambda: False,
         bundled_list=bundled or bundled_file(tmp_path, {"2012 Nissan GT-R": "2002"}),
+        bundled_features=features or features_file(tmp_path, {"2002": "convertible"}),
         fetch=fetch or FakeFetch([]),
         startup_delay=3600,
     )
@@ -439,6 +523,51 @@ def test_service_imports_bundled_once_and_stores_stats(tmp_path: Path):
         assert (await again.car_info(2002))["stats"][1]["topSpeedMps"] == 70.0
         assert (await again.list_cars()) == [{"ordinal": 2002, "name": "2012 Nissan GT-R", "year": 2012}]
         await again.stop()
+
+    asyncio.run(go())
+
+
+def test_service_imports_features_only_when_the_file_changes(tmp_path: Path, caplog: pytest.LogCaptureFixture):
+    caplog.set_level(logging.INFO, logger="forza_infotainment.storage.database")
+
+    def imports() -> int:
+        return sum(1 for r in caplog.records if r.getMessage().startswith("DB write: car_features"))
+
+    async def restart(features: Path) -> CarService:
+        service = make_service(tmp_path, bundled=tmp_path / "bundled.json", features=features)
+        await service.start()
+        return service
+
+    async def go():
+        bundled_file(tmp_path, {"2012 Nissan GT-R": "2002"})
+        service = await restart(features_file(tmp_path, {"2002": "convertible", "4242": "track"}))
+        assert (await service.car_info(2002))["toggle"] == "convertible"
+        assert (await service.car_info(4242))["toggle"] == "track"  # not in the car list: still answered
+        assert (await service.car_info(1))["toggle"] is None
+        await service.stop()
+        assert imports() == 1
+
+        # Unchanged file: not imported again.
+        service = await restart(tmp_path / "features.json")
+        await service.stop()
+        assert imports() == 1
+
+        # Changed file: the table follows it, entries removed from the file included.
+        service = await restart(features_file(tmp_path, {"2002": "track"}))
+        assert (await service.car_info(2002))["toggle"] == "track"
+        assert (await service.car_info(4242))["toggle"] is None
+        await service.stop()
+        assert imports() == 2
+
+        # A broken file is refused and the last good list is kept; so is a missing one.
+        (tmp_path / "features.json").write_text('{"2002": "roof"}', encoding="utf-8")
+        service = await restart(tmp_path / "features.json")
+        assert (await service.car_info(2002))["toggle"] == "track"
+        await service.stop()
+        service = await restart(tmp_path / "missing.json")
+        assert (await service.car_info(2002))["toggle"] == "track"
+        await service.stop()
+        assert imports() == 2
 
     asyncio.run(go())
 

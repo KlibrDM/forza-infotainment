@@ -84,7 +84,9 @@ in the PR instead.
   what it receives (validated in `storage/stats.py`) and never records from telemetry. New record types go in
   `STAT_FIELDS` plus the matching column in the `car_stats` table (same name and order; a test checks it). `Database` logs every write at INFO as `DB write: ...` (shown on the Logs page);
   keep that for any new write method. Tests must set `database_path` to a temp file and `car_list_auto_update=False`.
-  Refresh the bundled list with `tools/update_car_list.py`.
+  Refresh the bundled list with `tools/update_car_list.py`. The bundled `data/fh6_car_features.json` (ordinal ->
+  `convertible` | `track` | `drift`, hand-maintained; types validated in `storage/car_features.py`, not by the schema) is copied into `car_features` on startup when its hash changes; it is the
+  table's only source, so an import replaces the table. `GET /api/cars/{ordinal}` returns it as `toggle`.
 - **Config** is a validated dataclass persisted atomically to `%APPDATA%\ForzaInfotainment\config.json`; logs go to
   `...\logs\`. Bind or port failures are surfaced in the UI, never as crashes.
 - Tests live in `tests/`. Backend tests use real sockets on free ports, plus `tools/simulate_forza.build_packet`.

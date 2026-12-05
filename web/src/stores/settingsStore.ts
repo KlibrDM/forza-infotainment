@@ -17,6 +17,12 @@ type SettingsState = {
   mapViewMode: MapViewMode;
   mapShowTrail: boolean;
   keepScreenAwake: boolean;
+  /**
+   * Settings → Features: lets this screen press keys in the game through the host (auto gearbox, drag gear selector,
+   * convertible / track / drift button). Off by default; while off, their buttons are hidden, the gear knob can't be
+   * dragged and no `keyPress` reaches the host (`TelemetryConnection` drops it).
+   */
+  gameControls: boolean;
 
   set: <K extends keyof Omit<SettingsState, "set">>(key: K, value: SettingsState[K]) => void;
 };
@@ -33,11 +39,12 @@ export const useSettingsStore = create<SettingsState>()(
       mapViewMode: "north",
       mapShowTrail: true,
       keepScreenAwake: true,
+      gameControls: false,
       set: (key, value) => set({ [key]: value } as Partial<SettingsState>),
     }),
     {
       name: "fi.settings",
-      version: 2, // v2 added mapViewMode (missing keys fall back to the defaults above)
+      version: 3, // v2 added mapViewMode, v3 gameControls (missing keys fall back to the defaults above)
       migrate: (persisted) => persisted as SettingsState,
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => {

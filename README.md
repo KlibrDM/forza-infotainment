@@ -18,7 +18,8 @@ The Python app:
 - **Listens for Data Out UDP packets** from the game and decodes them.
 - **Serves the React dashboard** from `web/` over HTTP, reachable from any device on your network.
 - **Pushes live telemetry over a WebSocket** (`/ws`) to every open dashboard.
-- **Relays key presses** requested by the dashboard (used by its auto gearbox; Windows only).
+- **Relays key presses** requested by the dashboard (its auto gearbox, gear selector and convertible / track / drift
+  button, once turned on in the dashboard's Settings → Features; Windows only).
 - Has a **desktop control panel** (Qt) with sections for game setup, the web server and logs.
 
 ```
@@ -84,6 +85,9 @@ The app's **Game Setup** section shows these values with copy buttons.
 The dashboard's **AUTO** button (top of the gear rail) shifts for you: it watches the telemetry and asks this app to
 press the game's shift keys, which the app simulates on this PC. To use it:
 
+- Turn on **Settings → Features → Game controls** in the dashboard (off by default). Until then the AUTO button, the
+  convertible / track / drift button and dragging the gear knob are hidden or locked, and the dashboard sends no key
+  presses at all.
 - Set the game's transmission to **Manual**, so the game doesn't shift on its own.
 - Match the dashboard's keybinds to the game's: defaults **E** (shift up) and **Q** (shift down). Change them in the
   dashboard under **Settings → Keybinds** (letters and digits only).
@@ -170,7 +174,7 @@ Car database endpoints (same origin only, like the rest of the API; `503` if the
 | Endpoint                                 | Returns                                                                                   |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------- |
 | `GET /api/cars`                          | `{available, count, source, updatedAt, checkedAt, cars: [{ordinal, name, year}]}`          |
-| `GET /api/cars/{ordinal}`                | `{ordinal, name, year, known, stats}`; `name` is `null` for ordinals the list doesn't know |
+| `GET /api/cars/{ordinal}`                | `{ordinal, name, year, known, toggle, stats}`; `name` is `null` for ordinals the list doesn't know |
 | `PUT /api/cars/{ordinal}/stats/{rating}` | Saves records for that car at that rating, e.g. `{"topSpeedMps": 75.2}`; returns the row   |
 | `GET /api/stats`                         | `{cars: [{ordinal, name, rating, ...records, createdAt, updatedAt}]}`, most recent first  |
 | `GET /api/stats/query`                   | One page of records, filtered and sorted (below): `{rows, total, page, pageSize}`        |
@@ -182,6 +186,11 @@ Car database endpoints (same origin only, like the rest of the API; `503` if the
 `rating`), `order` (`asc` or `desc`, default `desc`), `page` (from 1; a page past the end returns the last page) and
 `pageSize` (1-100, default 20). Each row is `{ordinal, name, rating, ...records, createdAt, updatedAt}`; empty
 records sort last in both orders. The web app's **Car stats** screen uses it.
+
+`toggle` says what the game's **Toggle Convertible** key does in that car: `"convertible"` (opens or closes the roof),
+`"track"` (switches track mode), `"drift"` (switches drift mode; the game uses the same key for all three) or `null`
+(none of these, or the car isn't listed yet). The web
+app shows its toggle button in the gear rail only when it is set.
 
 Records are kept per car **and rating**: `rating` is the car's performance index (PI, 0-1000), since upgrades change
 what a car can do. `stats` is a list with one row per rating, lowest
@@ -214,13 +223,18 @@ The host keeps a small SQLite database at `%APPDATA%\ForzaInfotainment\data.db` 
   cars and name fixes. Nothing about you is sent, only a generic User-Agent. Turn it off on the **Game Setup** page
   (or `car_list_auto_update` in the config), or use **Check now** there. A download that is invalid or suspiciously
   small is rejected and the current list is kept. Cars are never deleted.
+- **Convertible roof, track mode and drift mode.** `forza_infotainment/data/fh6_car_features.json` lists the cars whose
+  **Toggle Convertible** key does something, as `{"ordinal": "convertible" | "track" | "drift"}`. It is maintained by
+  hand in this repository (only a few example cars so far). On startup the host copies it into the `car_features` table
+  (schema v3; v4 drops the database constraint on the type, which `storage/car_features.py` validates) whenever the file changed since the last import, replacing what was there; an unchanged file is not
+  imported again, and an invalid one is logged and ignored (the last good list is kept).
 - **Your records.** While it is open, the web app's **Dragy** screen times 0-60 mph, 0-100 mph, the quarter mile and the top speed,
   decides what is a record for the car at its current rating (PI), and saves it with
   `PUT /api/cars/{ordinal}/stats/{rating}`. The host stores exactly what it receives and records nothing from telemetry
   by itself, so the screen and the database never disagree. The **Car stats** screen lists them all, with class and
   car filters, sorting and paging done in SQL (schema v2 adds an index on the rating for the class filter).
 - **Logging.** Every database write is logged as a `DB write: ...` line on the desktop app's **Logs** page and in
-  `app.log`: schema migrations, car list imports, bookkeeping values, and each record saved by the web app (with the
+  `app.log`: schema migrations, car list and car feature imports, bookkeeping values, and each record saved by the web app (with the
   previous value).
 
 To refresh the shipped snapshot before a release, run `.venv\Scripts\python tools\update_car_list.py` and commit the result.
@@ -306,15 +320,16 @@ forza_infotainment/
     web.py            aiohttp: static web app, /ws, /api/status, /api/cars, /api/stats(/query, /cars), record writes
   storage/
     car_list.py       Car list parsing and validation (pure)
-    database.py       SQLite schema, migrations, car import rules, records
+    car_features.py   Convertible / track / drift mode list parsing and validation (pure)
+    database.py       SQLite schema, migrations, car import rules, car features, records
     stats.py          Record fields the web app may save + validation (pure)
     service.py        Runs it on the loop: DB worker thread, weekly download, API reads and writes
-  data/               Bundled FH6 car ordinal list + its license
+  data/               Bundled FH6 car ordinal list + its license, convertible / track / drift mode list
   ui/                 PySide6 desktop UI (Quick Start, Game Setup, Web Server, Logs)
 web/                      React infotainment screen (Vite, see web/README.md)
 tests/                    pytest suite
 tools/
-  simulate_forza.py       Fake telemetry sender (drives a loop on the map; --drag for drag runs)
+  simulate_forza.py       Fake telemetry sender (drives a loop on the map; --drag for drag runs, --car N for a car ordinal)
   update_car_list.py      Refreshes the bundled car list from the gist
   make_placeholder_map.py Generates web/public/maps/placeholder.svg
 scripts/build_exe.ps1     Standalone Windows build (PyInstaller)

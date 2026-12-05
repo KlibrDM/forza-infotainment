@@ -25,6 +25,7 @@ import {
 } from "@/features/gearbox/lib/gearChange";
 import { CHEVRON_GAP_PX, EDGE_PX, selectorLayout } from "@/features/gearbox/lib/selectorLayout";
 import { cn } from "@/lib/utils";
+import { useSettingsStore } from "@/stores/settingsStore";
 import { useTelemetryStore } from "@/stores/telemetryStore";
 
 const KNOB_ID = "gear-knob";
@@ -92,7 +93,8 @@ function Knob({ slot, label, disabled, top }: { slot: GearSlot; label: string; d
 
 /**
  * Tesla-style drag selector: drag the knob up into [D] for drive or down into [R] for reverse.
- * Only below 15 km/h with live telemetry; the knob follows the actual gear otherwise.
+ * Only below 15 km/h with live telemetry and game controls on (Settings → Features); the knob follows the actual gear
+ * otherwise.
  * Fills the height it is given: [D] and [R] spread apart on tall screens and move closer on short ones.
  */
 export function GearSelector() {
@@ -101,6 +103,7 @@ export function GearSelector() {
   const gear = useDisplayedGear(pending !== null);
   const slow = useTelemetryStore((s) => (s.packet?.derived.speedKmh ?? Infinity) < GEAR_SELECT_MAX_SPEED_KMH);
   const live = useTelemetryLink() === "live";
+  const gameControls = useSettingsStore((s) => s.gameControls);
   const trackRef = useRef<HTMLDivElement>(null);
   const [areaRef, available] = useElementHeight<HTMLDivElement>();
   const layout = useMemo(() => selectorLayout(available), [available]);
@@ -126,7 +129,7 @@ export function GearSelector() {
   const actual = gear === undefined ? null : gearSlot(gear);
   const slot: GearSlot = pending ?? actual ?? "neutral";
   const label = gear === undefined ? "P" : gear === 0 ? "R" : gear >= 11 ? "N" : String(gear);
-  const disabled = !live || gear === undefined || !slow || pending !== null;
+  const disabled = !gameControls || !live || gear === undefined || !slow || pending !== null;
 
   const onDragEnd = ({ over }: DragEndEvent) => {
     const target = over?.id;

@@ -39,11 +39,19 @@ at build time; users can also override it at runtime in Settings → Connection.
 │ v  │ Drive mode   │                             │
 │[R] │ Mini player  │                             │
 │    ├──────────────┴─────────────────────────────┤
-│    │   Dock: menu items           − Volume +    │
+│roof│   Dock: menu items           − Volume +    │
 └────┴────────────────────────────────────────────┘
 ```
 
 Screens open over the map. **Settings** opens over the map and the details panel. The gear rail and dock stay visible.
+
+**Game controls (Settings → Features):** everything that presses keys in the game is off until the **Game controls**
+checkbox is ticked (`settingsStore.gameControls`, `fi.settings` v3, default off). While off, the AUTO button and the
+convertible / track / drift button are hidden, the gear knob still shows the gear but can't be dragged, the headless
+`AutoGearbox` does nothing, and `TelemetryConnection` drops every `keyPress` before it reaches the host
+(`lib/telemetry/hostMessageGate.ts`), so no feature can press keys behind the setting's back. Unticking it also turns the
+auto gearbox off, so ticking it again later never resumes shifting on its own. The page lists what it enables and warns
+when the host reports it can't press keys.
 
 **Gear rail:** a dot-matrix strip (`.dot-matrix` in `index.css`) with the AUTO toggle on top and, right below it, a drag
 selector (`features/gearbox/components/GearSelector.tsx`, built on `@dnd-kit/core`). The knob shows the current gear and
@@ -53,7 +61,18 @@ the rail below AUTO: [D] and [R] are up to 320 px apart and move closer on short
 (`lib/selectorLayout.ts`, never closer than 140 px). FH reports neutral
 for a moment on every shift (1 → N → 2), so the knob only shows neutral once it has lasted 300 ms
 (`hooks/useDisplayedGear.ts`), and never while a drag-initiated gear change is running (1 → N → R can sit in N longer).
-Below 15 km/h, with live telemetry, drag the knob into **[R]** or **[D]** to change gear:
+On short screens the rail tightens (44 px buttons, smaller gaps), so with the bottom button it still fits a phone in
+landscape down to about 344 px of height.
+
+**Convertible / track / drift mode button:** the bottom of the gear rail has a button that presses the **Toggle
+convertible** key once (`features/vehicle/components/CarToggleButton.tsx`). The game uses that key for the roof of a
+convertible and for track mode or drift mode on cars that have one, so the icon follows the car: a car for
+`"convertible"`, a road for `"track"`, a squiggle for `"drift"` (`CarInfo.toggle` from `GET /api/cars/{ordinal}`, for
+the last car seen driving). Cars with none of these get no button, and it is hidden while game
+controls are off. It lights up only while held, since the game doesn't
+report whether the roof is open or the mode is on.
+
+Below 15 km/h, with live telemetry and game controls on, drag the knob into **[R]** or **[D]** to change gear:
 
 - **Drive → reverse:** one downshift (Q) per gear, each sent 50 ms after telemetry shows the previous shift has landed
   (3rd → 2nd → 1st → R; the neutral shown mid-shift doesn't count), at most one press per 100 ms because the host holds
@@ -73,7 +92,8 @@ class / PI row is hidden and the speed readout is smaller and padded whose front
 drawn lock of ±30° is a display choice, not the real wheel angle). The radio **mini player** (station, status, previous /
 play-pause / next; tap the station to open the Media screen) is pinned to the bottom of the panel.
 
-**Auto gearbox:** the **AUTO** button at the top of the gear rail turns it on; **Comfort / Dynamic / Sport** above the
+**Auto gearbox:** the **AUTO** button at the top of the gear rail turns it on (shown once Settings → Features → Game
+controls is on); **Comfort / Dynamic / Sport** above the
 mini player picks the shift points (default Dynamic). Both are remembered (`fi.gearbox` in localStorage). The
 headless `AutoGearbox` (mounted in `App.tsx`) checks each telemetry update and sends `{"type":"keyPress","key":...}`
 over the WebSocket; the host only presses the key. Keys come from **Settings → Keybinds** (`keybindsStore`, `fi.keybinds`;
@@ -111,8 +131,8 @@ shifting up by hand), or when AUTO is turned off and on again. Downshifts are no
 not focused) count as failures too, so if the gearbox stops upshifting early, toggle AUTO to reset it.
 
 **Keybinds** (Settings → Keybinds): the keys the host presses in the game. **Shift up** (default E) and **Shift
-down** (default Q) are used by the auto gearbox and the gear selector; **Toggle convertible** (default G) is stored but
-not used yet. Tap a box and type a letter or digit (the only keys the host relays); actions sharing a key are flagged,
+down** (default Q) are used by the auto gearbox and the gear selector; **Toggle convertible** (default G) is pressed by the
+convertible / track / drift mode button at the bottom of the gear rail. Tap a box and type a letter or digit (the only keys the host relays); actions sharing a key are flagged,
 and **Reset to defaults** restores E / Q / G. Remembered in `fi.keybinds`; validation in `src/lib/keybinds.ts`.
 
 **Dock volume:** the right end of the dock has the radio volume: **volume down** and **volume up** buttons (5% per
@@ -225,7 +245,8 @@ src/
     layout/            InfotainmentShell, GearRail, Dock
   features/
     telemetry/         TelemetryConnection (WebSocket → store), link status hook
-    vehicle/           details panel and its widgets (speed, car identity, steering car diagram)
+    vehicle/           details panel and its widgets (speed, car identity, steering car diagram), convertible /
+                       track / drift mode button (gear rail)
     gearbox/           AutoGearbox (headless), drive mode selector, AUTO toggle, drag gear selector,
                        shift rules and gear-change sequencing (+ tests)
     stats/             Live stats screen (grouped telemetry statistics)
@@ -291,7 +312,9 @@ The `RadioEngine` is mounted at the app root, so opening or closing screens neve
 ## Car names and records
 
 The host app keeps a car database (see the main README). `useCarQuery(ordinal)` (`src/hooks/queries`) reads
-`GET /api/cars/{ordinal}` through `getCar` in `src/api/cars.ts`; types are in `src/types/cars.ts`.
+`GET /api/cars/{ordinal}` through `getCar` in `src/api/cars.ts`; types are in `src/types/cars.ts`. `CarInfo.toggle`
+(`"convertible"`, `"track"`, `"drift"` or `null`) comes from the host's bundled car feature list and drives the gear rail's
+convertible / track / drift mode button.
 
 Records are kept per car ordinal and rating (PI): `CarInfo.stats` has one row per rating. They are owned by the web
 app: it decides what counts as a record and saves it with `useSaveCarStatsMutation` (`saveCarStats`,

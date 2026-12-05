@@ -2,6 +2,8 @@
 
 * Opens ``data.db`` in the user data directory and imports the car list bundled with
   the app whenever that file changes (so app updates bring their new cars along).
+* Imports the bundled car feature list (convertible roof / track mode / drift mode per car) the same way,
+  replacing the table whenever that file changes.
 * Stores the per-car, per-rating records the web app sends (it decides what a record is and shows
   it, so the screen and the database never disagree; the host does not record anything
   from telemetry itself).
@@ -29,6 +31,7 @@ from typing import Any, Awaitable, Callable, TypeVar
 import aiohttp
 
 from forza_infotainment import APP_NAME, __version__
+from forza_infotainment.storage.car_features import CarFeaturesError, parse_car_features
 from forza_infotainment.storage.car_list import MAX_BYTES, MIN_REMOTE_ENTRIES, CarListError, parse_car_list
 from forza_infotainment.storage.database import Database, ImportResult, StatRow, utc_now
 from forza_infotainment.storage.stats import STAT_FIELDS, StatsQuery
@@ -37,6 +40,7 @@ log = logging.getLogger(__name__)
 T = TypeVar("T")
 
 BUNDLED_CAR_LIST = Path(__file__).resolve().parent.parent / "data" / "fh6_car_ordinals.json"
+BUNDLED_CAR_FEATURES = Path(__file__).resolve().parent.parent / "data" / "fh6_car_features.json"
 
 UPDATE_INTERVAL_S = 7 * 24 * 3600.0  # once a week
 UPDATE_RETRY_S = 3600.0
@@ -83,6 +87,7 @@ class CarService:
         list_url: str,
         auto_update: Callable[[], bool],
         bundled_list: Path = BUNDLED_CAR_LIST,
+        bundled_features: Path = BUNDLED_CAR_FEATURES,
         fetch: Fetcher = http_fetch,
         startup_delay: float = UPDATE_STARTUP_DELAY_S,
     ) -> None:
@@ -90,6 +95,7 @@ class CarService:
         self.list_url = list_url
         self._auto_update = auto_update
         self._bundled_list = bundled_list
+        self._bundled_features = bundled_features
         self._fetch = fetch
         self._startup_delay = startup_delay
 
@@ -142,6 +148,7 @@ class CarService:
     def _open_sync(self) -> None:
         self._db.open()
         self._import_bundled_sync()
+        self._import_features_sync()
 
     def _import_bundled_sync(self) -> None:
         try:
@@ -164,6 +171,25 @@ class CarService:
         if result.added or result.renamed:
             self._db.set_meta("list_updated_at", utc_now())
         log.info("Imported bundled car list: %s new, %s renamed, %s total", result.added, result.renamed, result.total)
+
+    def _import_features_sync(self) -> None:
+        """Copy the bundled car feature list into ``car_features`` when the file changed since the last import."""
+        try:
+            raw = self._bundled_features.read_bytes()
+        except OSError as exc:
+            log.warning("Bundled car feature list not found (%s); keeping the features already in the database", exc)
+            return
+        digest = hashlib.sha256(raw).hexdigest()
+        if self._db.get_meta("features_sha256") == digest:
+            return
+        try:
+            features = parse_car_features(raw)
+        except CarFeaturesError as exc:
+            log.error("Bundled car feature list is invalid: %s", exc)
+            return
+        self._db.replace_car_features(features)
+        self._db.set_meta("features_sha256", digest)
+        log.info("Imported bundled car feature list: %s cars", len(features))
 
     async def _load_status(self) -> None:
         def read() -> tuple[dict[int, str], str, str, str]:
@@ -190,11 +216,13 @@ class CarService:
     async def car_info(self, ordinal: int) -> dict[str, Any]:
         car = await self._run(self._db.get_car, ordinal)
         rows = await self._run(self._db.car_stats, ordinal)
+        toggle = await self._run(self._db.car_feature, ordinal)
         return {
             "ordinal": ordinal,
             "name": car[0] if car else None,
             "year": car[1] if car else None,
             "known": car is not None,
+            "toggle": toggle,  # what the Toggle Convertible key does: "convertible" | "track" | "drift" | None
             "stats": [_stats_json(row) for row in rows],  # one entry per rating, lowest first
         }
 
