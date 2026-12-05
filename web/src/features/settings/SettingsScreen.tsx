@@ -2,6 +2,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { APP_VERSION } from "@/config/env";
 import { ConnectionSettings } from "@/features/settings/sections/ConnectionSettings";
 import { DisplaySettings } from "@/features/settings/sections/DisplaySettings";
+import { FeatureSettings } from "@/features/settings/sections/FeatureSettings";
 import { KeybindSettings } from "@/features/settings/sections/KeybindSettings";
 import { MapSettings } from "@/features/settings/sections/MapSettings";
 
@@ -13,6 +14,7 @@ export function SettingsScreen() {
         <TabsTrigger value="display" className="justify-start py-2">Display & units</TabsTrigger>
         <TabsTrigger value="connection" className="justify-start py-2">Connection</TabsTrigger>
         <TabsTrigger value="map" className="justify-start py-2">Map</TabsTrigger>
+        <TabsTrigger value="features" className="justify-start py-2">Features</TabsTrigger>
         <TabsTrigger value="keybinds" className="justify-start py-2">Keybinds</TabsTrigger>
         <TabsTrigger value="about" className="justify-start py-2">About</TabsTrigger>
       </TabsList>
@@ -25,6 +27,9 @@ export function SettingsScreen() {
         </TabsContent>
         <TabsContent value="map">
           <MapSettings />
+        </TabsContent>
+        <TabsContent value="features">
+          <FeatureSettings />
         </TabsContent>
         <TabsContent value="keybinds">
           <KeybindSettings />

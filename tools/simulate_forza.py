@@ -38,7 +38,7 @@ def drag_speed(t: float) -> float:
     return max(0.0, v_end * (1 - (x - 24.0) / 4.0))
 
 
-def build_packet(t: float, fmt_name: str = "fh_dash", drag: bool = False) -> bytes:
+def build_packet(t: float, fmt_name: str = "fh_dash", drag: bool = False, car: int = 3001) -> bytes:
     fmt = FORMATS[fmt_name]
     if drag:
         speed = drag_speed(t)
@@ -80,7 +80,7 @@ def build_packet(t: float, fmt_name: str = "fh_dash", drag: bool = False) -> byt
         brake=int(255 * (1 - phase)) if phase < 0.15 else 0,
         gear=gear,
         steer=int(80 * math.sin(t * 1.3)),
-        carOrdinal=3001,
+        carOrdinal=car,
         carClass=5,  # S2, matching PI 850 in FH6
         carPerformanceIndex=850,
         drivetrainType=2,
@@ -100,6 +100,9 @@ def main() -> int:
     ap.add_argument("--seconds", type=float, default=0, help="stop after N seconds (0 = forever)")
     ap.add_argument("--format", default="fh_dash", choices=sorted(FORMATS))
     ap.add_argument("--drag", action="store_true", help="drag runs from a standstill instead of cruising")
+    ap.add_argument(
+        "--car", type=int, default=3001, help="car ordinal to send (e.g. 3823 convertible, 3629 track mode, 3827 drift mode)"
+    )
     args = ap.parse_args()
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -112,7 +115,7 @@ def main() -> int:
             t = time.perf_counter() - start
             if args.seconds and t >= args.seconds:
                 break
-            sock.sendto(build_packet(t, args.format, args.drag), (args.host, args.port))
+            sock.sendto(build_packet(t, args.format, args.drag, args.car), (args.host, args.port))
             sent += 1
             time.sleep(max(0.0, start + sent * interval - time.perf_counter()))
     except KeyboardInterrupt:

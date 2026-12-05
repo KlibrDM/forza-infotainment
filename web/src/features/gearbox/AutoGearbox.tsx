@@ -3,15 +3,19 @@ import { useEffect } from "react";
 import { ShiftController, sampleFromPacket } from "@/features/gearbox/lib/shiftController";
 import { useGearboxStore } from "@/stores/gearboxStore";
 import { useKeybindsStore } from "@/stores/keybindsStore";
+import { useSettingsStore } from "@/stores/settingsStore";
 import { useTelemetryStore } from "@/stores/telemetryStore";
 
 /**
- * Headless auto gearbox, mounted at the app root. While enabled it checks every telemetry update
+ * Headless auto gearbox, mounted at the app root. While enabled (and game controls are on in Settings → Features)
+ * it checks every telemetry update
  * against the drive mode's shift rules and asks the host to press the shift key.
  * The host only relays the key press; every decision is made here.
  */
 export function AutoGearbox() {
-  const enabled = useGearboxStore((s) => s.autoEnabled);
+  const autoEnabled = useGearboxStore((s) => s.autoEnabled);
+  const gameControls = useSettingsStore((s) => s.gameControls);
+  const enabled = autoEnabled && gameControls;
 
   useEffect(() => {
     if (!enabled) return;

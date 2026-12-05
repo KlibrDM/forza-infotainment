@@ -149,7 +149,15 @@ def test_car_api_stores_stats_from_the_web_app_only(backend: Backend):
             async with s.get(base + "/api/cars/3001") as r:
                 car = await r.json()
                 assert car["stats"] == []
-                assert car["ordinal"] == 3001 and set(car) == {"ordinal", "name", "year", "known", "stats"}
+                assert car["ordinal"] == 3001 and set(car) == {"ordinal", "name", "year", "known", "toggle", "stats"}
+                assert car["toggle"] is None
+            # The bundled feature list is imported on startup.
+            async with s.get(base + "/api/cars/3823") as r:
+                assert (await r.json())["toggle"] == "convertible"
+            async with s.get(base + "/api/cars/3629") as r:
+                assert (await r.json())["toggle"] == "track"
+            async with s.get(base + "/api/cars/3827") as r:
+                assert (await r.json())["toggle"] == "drift"
             async with s.get(base + "/api/stats") as r:
                 assert (await r.json())["cars"] == []
 

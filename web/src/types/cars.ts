@@ -33,12 +33,21 @@ export type CarStats = CarRecords & {
  */
 export type CarStatsUpdate = Partial<CarRecords>;
 
+/**
+ * What the game's "Toggle Convertible" key does in a car: open or close the roof, or switch track mode or drift mode
+ * (the game uses the same key for all three). From the host's bundled list
+ * (forza_infotainment/data/fh6_car_features.json).
+ */
+export type CarToggle = "convertible" | "track" | "drift";
+
 /** GET /api/cars/{ordinal}. `name` is null for ordinals the car list does not know yet. */
 export type CarInfo = {
   ordinal: number;
   name: string | null;
   year: number | null;
   known: boolean;
+  /** null when the car has no convertible roof, track mode or drift mode (or the car isn't listed yet). */
+  toggle: CarToggle | null;
   /** One entry per rating with saved records, lowest rating first. Empty when nothing was saved yet. */
   stats: CarStats[];
 };

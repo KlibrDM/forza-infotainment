@@ -55,7 +55,7 @@ def parse_car_list(raw: bytes | str, min_entries: int = 1) -> CarList:
     duplicates: list[int] = []
     skipped = 0
     for name, value in data.items():
-        ordinal = _ordinal(value)
+        ordinal = parse_ordinal(value)
         clean = _name(name)
         if ordinal is None or clean is None:
             skipped += 1
@@ -77,7 +77,8 @@ def split_year(name: str) -> int | None:
     return int(match.group(1)) if match else None
 
 
-def _ordinal(value: Any) -> int | None:
+def parse_ordinal(value: Any) -> int | None:
+    """A car ordinal from a JSON value (an int or a decimal string), or None if it is not a valid one."""
     if isinstance(value, bool):
         return None
     if isinstance(value, int):

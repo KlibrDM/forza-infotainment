@@ -12,6 +12,10 @@ Tables:
   ``car_stats``  player records per ordinal and rating (PI), written only by the web app
                  through the API (see ``stats.py``). No foreign key to ``cars``: records are
                  kept for ordinals the list does not know yet.
+  ``car_features`` what the "Toggle Convertible" key does per car: ``convertible`` (roof),
+                 ``track`` (track mode) or ``drift`` (drift mode). A copy of the bundled
+                 ``fh6_car_features.json``, replaced whenever that file changes; cars not listed have
+                 none. Types are validated by ``car_features.py``, the table's only writer.
   ``meta``       key/value bookkeeping (list hashes, last update check)
 """
 
@@ -24,12 +28,13 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
+from forza_infotainment.storage.car_features import FEATURE_TYPES
 from forza_infotainment.storage.car_list import split_year
 from forza_infotainment.storage.stats import CLASS_PI_RANGES, SORT_COLUMNS, STAT_COLUMNS, StatsQuery, format_stat
 
 log = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 4
 _LOG_VALUE_MAX = 80
 
 _MIGRATIONS: dict[int, str] = {
@@ -64,6 +69,23 @@ _MIGRATIONS: dict[int, str] = {
     # The Car stats table filters by rating (class) across every car; the primary key starts with the ordinal.
     2: """
         CREATE INDEX car_stats_rating ON car_stats (rating);
+    """,
+    3: """
+        CREATE TABLE car_features (
+            ordinal INTEGER PRIMARY KEY,
+            type    TEXT NOT NULL CHECK (type IN ('convertible', 'track'))
+        );
+    """,
+    # Drops the type constraint (v3 allowed only 'convertible' and 'track'): car_features.py validates the types,
+    # so new ones (such as 'drift') need no schema change. The rows are kept.
+    4: """
+        CREATE TABLE car_features_v4 (
+            ordinal INTEGER PRIMARY KEY,
+            type    TEXT NOT NULL
+        );
+        INSERT INTO car_features_v4 (ordinal, type) SELECT ordinal, type FROM car_features;
+        DROP TABLE car_features;
+        ALTER TABLE car_features_v4 RENAME TO car_features;
     """,
 }
 
@@ -239,6 +261,30 @@ class Database:
     def get_car(self, ordinal: int) -> tuple[str, int | None] | None:
         row = self.conn.execute("SELECT name, year FROM cars WHERE ordinal = ?", (ordinal,)).fetchone()
         return (row[0], row[1]) if row else None
+
+    # ----------------------------------------------------------- car features
+    def replace_car_features(self, features: dict[int, str]) -> None:
+        """Make ``car_features`` exactly ``{ordinal: type}`` (the bundled file is its only source)."""
+        before = dict(self.conn.execute("SELECT ordinal, type FROM car_features"))
+        with self.conn:
+            self.conn.execute("DELETE FROM car_features")
+            self.conn.executemany("INSERT INTO car_features (ordinal, type) VALUES (?, ?)", features.items())
+        added = sum(1 for o in features if o not in before)
+        changed = sum(1 for o, t in features.items() if o in before and before[o] != t)
+        removed = sum(1 for o in before if o not in features)
+        counts = ", ".join(f"{list(features.values()).count(kind)} {kind}" for kind in FEATURE_TYPES)
+        log.info(
+            "DB write: car_features <- bundled list of %s (%s): %s added, %s changed, %s removed",
+            len(features),
+            counts,
+            added,
+            changed,
+            removed,
+        )
+
+    def car_feature(self, ordinal: int) -> str | None:
+        row = self.conn.execute("SELECT type FROM car_features WHERE ordinal = ?", (ordinal,)).fetchone()
+        return row[0] if row else None
 
     # ------------------------------------------------------------------ stats
     def save_stats(self, ordinal: int, rating: int, values: dict[str, float | None]) -> StatRow:
