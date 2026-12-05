@@ -15,6 +15,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from forza_infotainment.backend import Backend  # noqa: E402
 from forza_infotainment.config import AppConfig  # noqa: E402
+from forza_infotainment.host_radio import (  # noqa: E402
+    MAX_URL_CHARS,
+    RadioCommand,
+    RadioState,
+    parse_radio_command,
+)
 from forza_infotainment.keyboard import normalize_key  # noqa: E402
 from forza_infotainment.server.hub import describe_client_message  # noqa: E402
 from simulate_forza import build_packet  # noqa: E402
@@ -49,9 +55,26 @@ class FakeKeyboard:
         await asyncio.sleep(0.05)
 
 
-@pytest.fixture
-def backend(web_root: Path, tmp_path: Path):
-    cfg = AppConfig(
+class FakeRadioPlayer:
+    """Records radio commands and reports them as playing at once, so tests never play real audio."""
+
+    available = True
+
+    def __init__(self) -> None:
+        self.commands: list[RadioCommand] = []
+        self._listener = None
+
+    def set_state_listener(self, listener) -> None:
+        self._listener = listener
+
+    def apply(self, command: RadioCommand) -> None:
+        self.commands.append(command)
+        if self._listener is not None:
+            self._listener(RadioState("playing", command.url) if command.url else RadioState())
+
+
+def make_config(web_root: Path, tmp_path: Path) -> AppConfig:
+    return AppConfig(
         udp_host="127.0.0.1",
         udp_port=free_port(socket.SOCK_DGRAM),
         http_host="127.0.0.1",
@@ -61,7 +84,11 @@ def backend(web_root: Path, tmp_path: Path):
         database_path=str(tmp_path / "data.db"),
         car_list_auto_update=False,
     )
-    b = Backend(cfg, keyboard=FakeKeyboard())
+
+
+@pytest.fixture
+def backend(web_root: Path, tmp_path: Path):
+    b = Backend(make_config(web_root, tmp_path), keyboard=FakeKeyboard(), radio=FakeRadioPlayer())
     b.start()
     yield b
     b.shutdown()
@@ -337,6 +364,7 @@ def test_websocket_relays_allowed_key_presses(backend: Backend, caplog: pytest.L
         async with aiohttp.ClientSession() as s, s.ws_connect(url) as ws:
             hello = json.loads((await ws.receive(timeout=5)).data)
             assert hello["status"]["input"]["keyRelay"] is True
+            assert json.loads((await ws.receive(timeout=5)).data)["type"] == "radio"
             await ws.send_json({"type": "keyPress", "key": "E"})  # normalised to "e"
             for key in ("enter", "", 5, None, "\n", "ctrl"):  # never relayed
                 await ws.send_json({"type": "keyPress", "key": key})
@@ -368,3 +396,99 @@ def test_normalize_key():
     assert normalize_key("7") == "7"
     for bad in ("", "qq", " ", "\r", "é", None, 1, ["e"]):
         assert normalize_key(bad) is None
+
+
+STREAM = "https://radio.example/stream.mp3"
+
+
+async def receive_type(ws, kind: str) -> dict:
+    """The next message of type ``kind`` (skips telemetry and status)."""
+    while True:
+        msg = json.loads((await ws.receive(timeout=5)).data)
+        if msg["type"] == kind:
+            return msg
+
+
+def test_websocket_plays_the_radio_on_the_host(backend: Backend):
+    radio = backend.radio
+    assert isinstance(radio, FakeRadioPlayer)
+    url = f"ws://127.0.0.1:{backend.config.http_port}/ws"
+
+    async def go():
+        async with aiohttp.ClientSession() as s:
+            async with s.ws_connect(url) as phone, s.ws_connect(url) as tablet:
+                hello = json.loads((await phone.receive(timeout=5)).data)
+                assert hello["status"]["audio"]["hostRadio"] is True
+                assert await receive_type(phone, "radio") == {"type": "radio", "status": "idle", "url": None}
+                await receive_type(tablet, "radio")
+
+                await phone.send_json({"type": "radio", "url": STREAM, "volume": 1.5, "muted": False})
+                playing = {"type": "radio", "status": "playing", "url": STREAM}
+                assert await receive_type(phone, "radio") == playing
+                assert await receive_type(tablet, "radio") == playing  # every screen sees the host player
+
+            # The screen going away never stops the music, and a new screen learns what is playing.
+            async with s.ws_connect(url) as ws:
+                await receive_type(ws, "hello")
+                assert await receive_type(ws, "radio") == playing
+                await ws.send_json({"type": "radio", "url": None, "volume": 0.3, "muted": True})
+                assert await receive_type(ws, "radio") == {"type": "radio", "status": "idle", "url": None}
+
+    run(go())
+    assert radio.commands == [RadioCommand(STREAM, 1.0, False), RadioCommand(None, 0.3, True)]
+
+
+def test_websocket_ignores_invalid_radio_requests(backend: Backend):
+    radio = backend.radio
+    assert isinstance(radio, FakeRadioPlayer)
+    url = f"ws://127.0.0.1:{backend.config.http_port}/ws"
+    bad = [
+        {"url": "file:///C:/Windows/win.ini"},
+        {"url": "ftp://radio.example/a.mp3"},
+        {"url": "https:///no-host"},
+        {"url": STREAM + "\nX"},
+        {"url": 5},
+        {"url": STREAM, "volume": "0.5"},
+        {"url": STREAM, "volume": True},
+        {"url": STREAM, "muted": "yes"},
+    ]
+
+    async def go():
+        async with aiohttp.ClientSession() as s, s.ws_connect(url) as ws:
+            for fields in bad:
+                await ws.send_json({"type": "radio", **fields})
+            await ws.send_json({"type": "ping"})
+            await receive_type(ws, "pong")
+
+    run(go())
+    assert radio.commands == []
+
+
+def test_headless_host_reports_radio_unavailable(web_root: Path, tmp_path: Path):
+    b = Backend(make_config(web_root, tmp_path), keyboard=FakeKeyboard())  # no player: like --headless
+    b.start()
+    url = f"ws://127.0.0.1:{b.config.http_port}/ws"
+
+    async def go():
+        async with aiohttp.ClientSession() as s, s.ws_connect(url) as ws:
+            hello = json.loads((await ws.receive(timeout=5)).data)
+            assert hello["status"]["audio"]["hostRadio"] is False
+            await receive_type(ws, "radio")
+            await ws.send_json({"type": "radio", "url": STREAM, "volume": 0.5, "muted": False})
+            assert await receive_type(ws, "radio") == {"type": "radio", "status": "error", "url": STREAM}
+
+    try:
+        run(go())
+    finally:
+        b.shutdown()
+
+
+def test_parse_radio_command():
+    assert parse_radio_command({"url": STREAM, "volume": 0.5, "muted": True}) == RadioCommand(STREAM, 0.5, True)
+    assert parse_radio_command({"url": None}) == RadioCommand(None, 1.0, False)
+    assert parse_radio_command({"url": "http://10.0.0.2:8000/live", "volume": -1}) == RadioCommand(
+        "http://10.0.0.2:8000/live", 0.0, False
+    )
+    assert parse_radio_command({"url": "https://a.example/" + "x" * MAX_URL_CHARS}) is None
+    assert parse_radio_command({"url": STREAM, "volume": float("nan")}) is None
+    assert parse_radio_command({"url": "javascript:alert(1)"}) is None

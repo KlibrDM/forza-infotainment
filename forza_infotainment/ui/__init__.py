@@ -40,7 +40,8 @@ def run_gui(config: AppConfig, config_path: Path) -> int:
     log_handler = QtLogHandler()
     logging.getLogger().addHandler(log_handler)
 
-    backend = Backend(config)
+    radio = _radio_player()
+    backend = Backend(config, radio=radio)
     window = MainWindow(backend, config, config_path, log_handler)
     backend.start()  # after the window exists so startup logs appear in the Logs page
     window.show()
@@ -49,3 +50,16 @@ def run_gui(config: AppConfig, config_path: Path) -> int:
     finally:
         logging.getLogger().removeHandler(log_handler)
         backend.shutdown()
+        if radio is not None:
+            radio.shutdown()
+
+
+def _radio_player():  # -> QtRadioPlayer | None
+    """The host radio player, or ``None`` (radio on the host unavailable) if Qt Multimedia is missing."""
+    try:
+        from forza_infotainment.ui.radio_player import QtRadioPlayer
+
+        return QtRadioPlayer()
+    except ImportError:
+        log.warning("Qt Multimedia is not installed: the radio can't play on this PC (pip install PySide6-Addons)")
+        return None

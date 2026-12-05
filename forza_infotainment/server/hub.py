@@ -6,15 +6,19 @@ Protocol (all messages are JSON text frames)::
       {"type": "hello",     "version": "1.0.0", "status": {...}}
       {"type": "telemetry", "seq": 123, "data": {...decoded packet...}}
       {"type": "status",    "status": {...}}           # listener state changed
+      {"type": "radio",     "status": "playing", "url": "https://..."}  # host radio player state
       {"type": "pong"}
 
     client -> server
       {"type": "ping"}
       {"type": "keyPress", "key": "e"}                 # relayed as a simulated key press
+      {"type": "radio", "url": "https://..." | null, "volume": 0.7, "muted": false}  # play on the host
 
 Every client message is logged at INFO (one escaped, length-capped line; see ``describe_client_message``).
 Key presses are relayed as-is (the web app's auto gearbox decides when to shift); only
 the keys in ``keyboard.ALLOWED_KEYS`` are accepted, and a key already held is not re-pressed.
+Radio commands go to the host radio player (see ``host_radio.py``); its state is sent to every client on
+change and to each new client right after ``hello``. Clients disconnecting never stop the radio.
 
 Telemetry is rate limited to ``max_rate_hz``; only the newest packet is sent
 so slow clients never build up a backlog.
@@ -31,6 +35,7 @@ from urllib.parse import urlsplit
 from aiohttp import WSMsgType, hdrs, web
 
 from forza_infotainment import __version__
+from forza_infotainment.host_radio import NullRadioPlayer, RadioPlayer, RadioState, parse_radio_command
 from forza_infotainment.keyboard import KeyPresser, NullKeyboard, normalize_key
 
 log = logging.getLogger(__name__)
@@ -88,9 +93,12 @@ class TelemetryHub:
         status_provider: Callable[[], dict[str, Any]],
         max_rate_hz: float = 60.0,
         keyboard: KeyPresser | None = None,
+        radio: RadioPlayer | None = None,
     ) -> None:
         self._status_provider = status_provider
         self._keyboard: KeyPresser = keyboard or NullKeyboard()
+        self._radio: RadioPlayer = radio or NullRadioPlayer()
+        self._radio_state = RadioState()
         self._keys_down: dict[str, asyncio.Task[None]] = {}
         self._clients: set[web.WebSocketResponse] = set()
         self._interval = 1.0 / max_rate_hz
@@ -111,6 +119,15 @@ class TelemetryHub:
     def start(self) -> None:
         if self._task is None:
             self._task = asyncio.create_task(self._pump(), name="ws-telemetry-pump")
+            loop = asyncio.get_running_loop()
+
+            def on_radio_state(state: RadioState) -> None:  # any thread (the Qt player calls it on the UI thread)
+                try:
+                    loop.call_soon_threadsafe(self._on_radio_state, state)
+                except RuntimeError:
+                    pass  # loop closed during shutdown
+
+            self._radio.set_state_listener(on_radio_state)
 
     async def stop(self) -> None:
         if self._task is not None:
@@ -120,6 +137,7 @@ class TelemetryHub:
             except asyncio.CancelledError:
                 pass
             self._task = None
+        self._radio.set_state_listener(None)
         for task in list(self._keys_down.values()):
             task.cancel()  # the presser releases the key on cancellation
         await asyncio.gather(*self._keys_down.values(), return_exceptions=True)
@@ -134,6 +152,10 @@ class TelemetryHub:
         self._latest = packet
         self._seq += 1
         self._new_data.set()
+
+    def _on_radio_state(self, state: RadioState) -> None:
+        self._radio_state = state
+        asyncio.create_task(self._broadcast(_dumps(state.to_message())))
 
     async def broadcast_status(self) -> None:
         await self._broadcast(_dumps({"type": "status", "status": self._status_provider()}))
@@ -178,6 +200,7 @@ class TelemetryHub:
         log.info("WebSocket client connected from %s (%d total)", peer, len(self._clients))
         try:
             await ws.send_str(_dumps({"type": "hello", "version": __version__, "status": self._status_provider()}))
+            await ws.send_str(_dumps(self._radio_state.to_message()))
             if self._latest is not None:
                 await ws.send_str(_dumps({"type": "telemetry", "seq": self._seq, "data": self._latest}))
             async for msg in ws:
@@ -205,6 +228,12 @@ class TelemetryHub:
             await ws.send_str(_dumps({"type": "pong"}))
         elif msg.get("type") == "keyPress":
             self._press_key(msg.get("key"))
+        elif msg.get("type") == "radio":
+            command = parse_radio_command(msg)
+            if command is None:
+                log.warning("Ignored radio request from %s (invalid url, volume or muted)", peer)
+            else:
+                self._radio.apply(command)
 
     def _press_key(self, raw_key: object) -> None:
         key = normalize_key(raw_key)

@@ -20,6 +20,9 @@ The Python app:
 - **Pushes live telemetry over a WebSocket** (`/ws`) to every open dashboard.
 - **Relays key presses** requested by the dashboard (its auto gearbox, gear selector and convertible / track / drift
   button, once turned on in the dashboard's Settings → Features; Windows only).
+- **Plays the radio on this PC** when a dashboard asks for it (Settings → Features → Play radio on the host PC), so a
+  phone or tablet can pick the station and volume while the music comes out of the PC's speakers. Needs the desktop
+  app (not `--headless`).
 - Has a **desktop control panel** (Qt) with sections for game setup, the web server and logs.
 
 ```
@@ -68,6 +71,9 @@ No window; useful on a spare PC or a server:
 
 Run `--help` for every option (`--packet-format`, `--web-root`, `--config`, `--log-level`, ...).
 
+Headless mode can't play the radio on the host PC (that uses Qt Multimedia, which needs the desktop app); dashboards
+then show a warning under Settings → Features → Play radio on the host PC.
+
 ## Forza Horizon 6 settings
 
 In the game, go to **Settings → HUD and Gameplay**, scroll to the bottom, then set:
@@ -97,6 +103,18 @@ press the game's shift keys, which the app simulates on this PC. To use it:
 
 Any device that can reach the dashboard can ask for a key press, so the app only relays single letters and digits
 (never Enter, modifiers or other control keys).
+
+### Radio on the host PC
+
+By default the radio plays on the device showing the dashboard. Turn on **Settings → Features → Play radio on the host
+PC** on a phone or tablet to hear it from this PC instead: the dashboard keeps the station list, play / pause,
+previous / next and volume, and the app plays the stream with Qt Multimedia (FFmpeg; `PySide6-Addons`). The setting is
+per device. The music keeps playing if the dashboard disconnects (screen off, page closed); a dashboard that reconnects
+or reloads shows the station as playing again if it is the one it had selected. Turning the setting off stops the host
+player if that dashboard had started it.
+
+Any device that can reach the dashboard can ask the app to play a stream, so only `http`/`https` URLs are accepted
+(never `file:` or other schemes).
 
 ### Microsoft Store / Game Pass on the same PC
 
@@ -146,6 +164,7 @@ open the dashboard itself; that is by design.
 | `hello`     | `{version, status}`, sent once on connect                                      |
 | `telemetry` | `{seq, data}`: one decoded packet, max 60/s by default (`ws_max_rate_hz`)       |
 | `status`    | `{status}`: listener started/stopped, or the stream started/stopped flowing     |
+| `radio`     | `{status, url}`: host radio player state (`idle`, `loading`, `playing`, `error`); sent after `hello` and on change |
 | `pong`      | reply to a client `{"type":"ping"}`                                            |
 
 ### Messages (client → server, JSON)
@@ -154,8 +173,10 @@ open the dashboard itself; that is by design.
 | ---------- | -------------------------------------------------------------------------------------- |
 | `ping`     | keep-alive, answered with `pong`                                                       |
 | `keyPress` | `{key}`: press and release one key (`a`-`z`, `0`-`9`); ignored while that key is held |
+| `radio`    | `{url, volume, muted}`: play `url` (`http`/`https`) on the host, or stop with `url: null`; `volume` 0-1 |
 
-`status.input.keyRelay` is `true` when the host can simulate key presses (Windows).
+`status.input.keyRelay` is `true` when the host can simulate key presses (Windows). `status.audio.hostRadio` is `true`
+when the host can play the radio (the desktop app).
 
 Every client message is logged at `INFO` (Logs page and log file), as one escaped line capped at 200 characters.
 The web app pings every 15 s, so expect one `ping` line per connected screen at that rate.
@@ -312,6 +333,7 @@ forza_infotainment/
   config.py           Settings dataclass, JSON load/save
   netinfo.py          Local / LAN IP discovery
   keyboard.py         Simulated key presses (Windows SendInput) for the auto gearbox
+  host_radio.py       Radio on the host: command validation, player protocol, headless no-op player
   telemetry/
     packet.py         Data Out packet layouts and decoder
     listener.py       Asyncio UDP listener + stats
@@ -325,7 +347,7 @@ forza_infotainment/
     stats.py          Record fields the web app may save + validation (pure)
     service.py        Runs it on the loop: DB worker thread, weekly download, API reads and writes
   data/               Bundled FH6 car ordinal list + its license, convertible / track / drift mode list
-  ui/                 PySide6 desktop UI (Quick Start, Game Setup, Web Server, Logs)
+  ui/                 PySide6 desktop UI (Quick Start, Game Setup, Web Server, Logs) + Qt radio player
 web/                      React infotainment screen (Vite, see web/README.md)
 tests/                    pytest suite
 tools/

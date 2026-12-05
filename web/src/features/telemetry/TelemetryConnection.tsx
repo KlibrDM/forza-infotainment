@@ -14,7 +14,8 @@ import type { TelemetryPacket } from "@/types/telemetry";
  * animation frame so React never renders faster than the display.
  * Headless services that need every packet (the Dragy timer) get them uncoalesced via `onTelemetryPacket`.
  * It also lends the socket to the store (`sendToHost`) for client -> host messages. Key presses are dropped there
- * unless Settings → Features → Game controls is on, so no feature can press keys in the game behind its back.
+ * unless Settings → Features → Game controls is on, so no feature can press keys in the game behind its back; requests
+ * to play the radio on the host likewise need Play radio on the host PC.
  */
 export function TelemetryConnection() {
   const wsUrlOverride = useSettingsStore((s) => s.wsUrlOverride);
@@ -40,6 +41,9 @@ export function TelemetryConnection() {
           case "status":
             store.setStatus(message.status);
             break;
+          case "radio":
+            store.setHostRadio({ status: message.status, url: message.url });
+            break;
           case "telemetry":
             publishTelemetryPacket(message.data);
             pending = { packet: message.data, seq: message.seq };
@@ -48,7 +52,7 @@ export function TelemetryConnection() {
         }
       },
     });
-    store.setSender((message) => mayReachHost(message, useSettingsStore.getState().gameControls) && client.send(message));
+    store.setSender((message) => mayReachHost(message, useSettingsStore.getState()) && client.send(message));
     client.start();
 
     return () => {

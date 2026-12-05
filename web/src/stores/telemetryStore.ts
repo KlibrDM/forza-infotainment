@@ -1,7 +1,13 @@
 import { create } from "zustand";
 
 import type { WorldPoint } from "@/lib/map/calibration";
-import type { ClientMessage, ConnectionState, ServerStatus, TelemetryPacket } from "@/types/telemetry";
+import type {
+  ClientMessage,
+  ConnectionState,
+  HostRadioState,
+  ServerStatus,
+  TelemetryPacket,
+} from "@/types/telemetry";
 
 /** Packets older than this are considered stale (game paused / closed). */
 export const STALE_AFTER_MS = 2_000;
@@ -24,6 +30,11 @@ type TelemetryState = {
    * packets are zeroed. Replaced only when the car or its rating changes, so subscribers re-render only then.
    */
   lastCar: DrivenCar | null;
+  /**
+   * The host's radio player, as last reported (a new object per message, so `subscribe` sees every report).
+   * Cleared when the connection drops; read by `RadioEngine` when the radio plays on the host.
+   */
+  hostRadio: HostRadioState | null;
 
   /**
    * Sends a message to the host over the WebSocket owned by `TelemetryConnection`.
@@ -34,6 +45,7 @@ type TelemetryState = {
   setSender: (send: ((message: ClientMessage) => boolean) | null) => void;
   setConnection: (state: ConnectionState) => void;
   setStatus: (status: ServerStatus) => void;
+  setHostRadio: (state: HostRadioState) => void;
   ingestPacket: (packet: TelemetryPacket, seq: number) => void;
   clearTrail: () => void;
 };
@@ -50,11 +62,13 @@ export const useTelemetryStore = create<TelemetryState>()((set, get) => ({
   lastPacketAt: null,
   trail: [],
   lastCar: null,
+  hostRadio: null,
 
   sendToHost: () => false,
   setSender: (send) => set({ sendToHost: send ?? (() => false) }),
-  setConnection: (connection) => set({ connection }),
+  setConnection: (connection) => set(connection === "open" ? { connection } : { connection, hostRadio: null }),
   setStatus: (status) => set({ status }),
+  setHostRadio: (hostRadio) => set({ hostRadio }),
 
   ingestPacket: (packet, seq) => {
     const update: Partial<TelemetryState> = { packet, seq, lastPacketAt: Date.now() };

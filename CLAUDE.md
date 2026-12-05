@@ -68,11 +68,17 @@ in the PR instead.
   Non-finite floats are sanitised (`allow_nan=False`). **If you change a field, update
   `web/src/types/telemetry.ts` in the same change.**
 - **WebSocket:** `server/hub.py` sends only the newest packet, rate-limited (`ws_max_rate_hz`). Messages: `hello`,
-  `telemetry`, `status`, `pong`. Slow clients are dropped, never queued. Clients may send `ping` and `keyPress`.
+  `telemetry`, `status`, `radio`, `pong`. Slow clients are dropped, never queued. Clients may send `ping`, `keyPress`
+  and `radio`.
 - **Key relay:** `keyboard.py` presses keys for the web app's auto gearbox (Windows `SendInput`, no-op elsewhere).
   The host is only a relay: shift decisions live in the web app. Keep the allowlist (single letters and digits) since
   any LAN client can send `keyPress`. Tests inject a fake keyboard (`Backend(cfg, keyboard=...)`); never let a test
   press real keys.
+- **Host radio:** `host_radio.py` validates `radio` commands (http/https URLs only: any LAN client can send them) and
+  defines the player protocol; `ui/radio_player.py` plays with Qt Multimedia on the Qt thread (commands arrive via a
+  queued signal; state goes back through the hub's listener onto the loop). Headless runs use `NullRadioPlayer`. The
+  host only plays what the web app asks for. Tests inject a fake player (`Backend(cfg, radio=...)`); never play real
+  audio in tests.
 - **Security (keep these):** no CORS headers on `/api/*`; `/ws` rejects browser handshakes whose `Origin`
   doesn't match `Host` (the Vite proxy rewrites `Origin` in dev); the static handler rejects path traversal; responses never
   echo local filesystem paths; static files get explicit Content-Types (Windows' MIME DB lacks WebP/AVIF).
@@ -155,7 +161,8 @@ Stations come from the external **radio-browser.info** API, called directly from
 mirror list in `src/config/radioBrowser.ts`, pure mapping + tests in `src/lib/radio/`). The Media screen shows a
 country list, then that country's top 20 stations by votes; `radioStore` persists the country, the selected station
 and its list. `kind: "stream"` → `<audio>`, `kind: "embed"` → hidden iframe. UI talks only to `radioStore`; only
-`RadioEngine` touches media elements. This is the one place the frontend talks to a non-same-origin host.
+`RadioEngine` touches media elements; with `settingsStore.radioOnHost` it plays nothing and `useHostRadio` drives the
+host's player instead. This is the one place the frontend talks to a non-same-origin host.
 
 ## Repository hygiene
 

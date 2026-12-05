@@ -1,20 +1,30 @@
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 
+import { useHostRadio } from "@/features/radio/hooks/useHostRadio";
 import { selectCurrentStation, useRadioStore } from "@/stores/radioStore";
+import { useSettingsStore } from "@/stores/settingsStore";
 
 /**
  * Headless audio player, mounted once at the app root (outside every screen),
  * so opening/closing menus never interrupts playback. UI components only talk
  * to the radio store.
+ *
+ * With Settings → Features → Play radio on the host PC on, nothing plays here: `useHostRadio` has the host app play
+ * the station instead, and the controls (play/pause, station, volume) keep working through the same store.
  */
 export function RadioEngine() {
   const station = useRadioStore(selectCurrentStation);
-  const isPlaying = useRadioStore((s) => s.isPlaying);
+  const storeIsPlaying = useRadioStore((s) => s.isPlaying);
   const volume = useRadioStore((s) => s.volume);
   const muted = useRadioStore((s) => s.muted);
+  const radioOnHost = useSettingsStore((s) => s.radioOnHost);
   const audioRef = useRef<HTMLAudioElement>(null);
+  /** Whether this device should be making sound. */
+  const isPlaying = storeIsPlaying && !radioOnHost;
   const playingRef = useRef(isPlaying);
+
+  useHostRadio(radioOnHost);
 
   useEffect(() => {
     playingRef.current = isPlaying;
@@ -68,8 +78,8 @@ export function RadioEngine() {
     navigator.mediaSession.setActionHandler("pause", pause);
     navigator.mediaSession.setActionHandler("nexttrack", next);
     navigator.mediaSession.setActionHandler("previoustrack", previous);
-    navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
-  }, [station, isPlaying]);
+    navigator.mediaSession.playbackState = storeIsPlaying ? "playing" : "paused";
+  }, [station, storeIsPlaying]);
 
   const embedActive = isPlaying && station?.kind === "embed";
 

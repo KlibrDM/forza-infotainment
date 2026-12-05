@@ -23,6 +23,11 @@ type SettingsState = {
    * dragged and no `keyPress` reaches the host (`TelemetryConnection` drops it).
    */
   gameControls: boolean;
+  /**
+   * Settings → Features: the radio plays on the host PC (through the desktop app) instead of this device. The radio
+   * controls stay here; `RadioEngine` sends the wanted state to the host instead of playing it. Per device.
+   */
+  radioOnHost: boolean;
 
   set: <K extends keyof Omit<SettingsState, "set">>(key: K, value: SettingsState[K]) => void;
 };
@@ -40,11 +45,12 @@ export const useSettingsStore = create<SettingsState>()(
       mapShowTrail: true,
       keepScreenAwake: true,
       gameControls: false,
+      radioOnHost: false,
       set: (key, value) => set({ [key]: value } as Partial<SettingsState>),
     }),
     {
       name: "fi.settings",
-      version: 3, // v2 added mapViewMode, v3 gameControls (missing keys fall back to the defaults above)
+      version: 4, // v2 added mapViewMode, v3 gameControls, v4 radioOnHost (missing keys fall back to the defaults above)
       migrate: (persisted) => persisted as SettingsState,
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => {
