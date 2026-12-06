@@ -4,15 +4,21 @@ import { Suspense, useEffect } from "react";
 import { ErrorBoundary } from "@/app/ErrorBoundary";
 import { Button } from "@/components/ui/button";
 import { SCREENS } from "@/features/screens/registry";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/uiStore";
+
+/** Split view needs at least this width (Tailwind's `lg`); narrower screens always show screens full over the map. */
+const SPLIT_VIEW_QUERY = "(min-width: 1024px)";
 
 /**
  * Renders the active dock screen as an overlay. Positioned inside <main>:
  *  - "map" coverage: over the map column only
  *  - "map-and-details": over the details panel and the map
  *  - split view ("splittable" screens): in the layout flow next to the map, so the map shrinks to half of its
- *    column and stays fully usable. It must stay the last child of <main> for this.
+ *    column and stays fully usable. It must stay the last child of <main> for this. Only from 1024 px wide: below
+ *    that the screen shows full and the split button is hidden. The saved preference is kept, so widening the
+ *    screen again brings split view back.
  * The gear rail and dock always stay visible and usable.
  */
 export function ScreenHost() {
@@ -20,6 +26,7 @@ export function ScreenHost() {
   const closeScreen = useUiStore((s) => s.closeScreen);
   const splitView = useUiStore((s) => s.splitView);
   const toggleSplitView = useUiStore((s) => s.toggleSplitView);
+  const canSplit = useMediaQuery(SPLIT_VIEW_QUERY);
 
   useEffect(() => {
     if (!activeScreen) return;
@@ -30,7 +37,8 @@ export function ScreenHost() {
 
   if (!activeScreen) return null;
   const { title, icon: Icon, coverage, splittable, component: Screen } = SCREENS[activeScreen];
-  const split = splittable === true && splitView;
+  const showSplitButton = splittable === true && canSplit;
+  const split = showSplitButton && splitView;
 
   return (
     <div
@@ -49,7 +57,7 @@ export function ScreenHost() {
       <header className="flex shrink-0 items-center gap-3 px-5 py-3">
         <Icon className="size-5 text-muted-foreground" />
         <h2 className="flex-1 truncate text-lg font-semibold">{title}</h2>
-        {splittable && (
+        {showSplitButton && (
           <Button
             variant="ghost"
             size="icon-lg"

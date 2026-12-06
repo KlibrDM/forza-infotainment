@@ -11,7 +11,7 @@ export function GearRail() {
   return (
     <nav
       aria-label="Gear selector"
-      className="dot-matrix flex w-14 shrink-0 flex-col items-center gap-6 border-r border-border/60 bg-panel py-2 short:gap-1.5 short:py-1.5"
+      className="dot-matrix flex w-(--rail-w) shrink-0 flex-col items-center gap-6 border-r border-border/60 bg-panel py-2 short:gap-1.5 short:py-1.5"
     >
       <AutoGearboxToggle />
       {/* The selector fills what's left of the rail, so [D] and [R] fit short screens too. */}
