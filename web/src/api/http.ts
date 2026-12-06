@@ -27,13 +27,3 @@ export async function http<T>(path: string, init?: RequestInit & { json?: unknow
   }
   return (await response.json()) as T;
 }
-
-/** Resolves after `ms` - used by mock endpoints to simulate latency. */
-export const delay = (ms: number, signal?: AbortSignal) =>
-  new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(resolve, ms);
-    signal?.addEventListener("abort", () => {
-      clearTimeout(timer);
-      reject(signal.reason);
-    });
-  });

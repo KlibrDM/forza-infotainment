@@ -105,7 +105,7 @@ in the PR instead.
 src/app/          root, providers (QueryClient, Tooltip, Toaster, theme sync), ErrorBoundary
 src/api/          plain async functions only (fetch wrapper in http.ts). No React here.
 src/hooks/queries TanStack Query hooks: one hook per file, keys from queryKeys.ts, re-exported in index.ts
-src/hooks/        generic hooks (useClock, useWakeLock, useFullscreen)
+src/hooks/        generic hooks (useClock, useWakeLock, useFullscreen, useMediaQuery)
 src/stores/       Zustand stores
 src/lib/          framework-agnostic logic (telemetry client, map calibration math, formatting) + unit tests
 src/config/       env/endpoints, map image + shipped calibration, radio-browser mirrors
@@ -124,8 +124,7 @@ src/features/<x>/ feature code: components/, hooks/, lib/ local to the feature
   (use `useShallow` for objects). Never put telemetry in React context or component state.
 - **Server state goes through TanStack Query:** API function in `src/api/`, hook in `src/hooks/queries/`, keys from
   `queryKeys`/`mutationKeys`. UI-side effects such as toasts belong at the call site
-  (see `features/registration/useRegisterCurrentCar.ts`). `src/api/cars.ts` is a **mock**: keep its signature
-  when wiring the real endpoint.
+  (see `features/dragy/DragyTracker.tsx`).
 - **Headless services mount at the app root** (`App.tsx`): `TelemetryConnection`, `RadioEngine`, `AutoGearbox` and
   `DragyTracker` (active only while the Dragy screen is open: it must not record otherwise). Screens and menus
   must never own long-lived resources. This is why the radio keeps playing when menus open.

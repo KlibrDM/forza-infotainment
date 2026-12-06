@@ -1,15 +1,4 @@
-export const SCREEN_IDS = [
-  "vehicle",
-  "stats",
-  "dragy",
-  "car-stats",
-  "media",
-  "phone",
-  "calendar",
-  "camera",
-  "apps",
-  "settings",
-] as const;
+export const SCREEN_IDS = ["stats", "dragy", "car-stats", "media", "settings"] as const;
 
 export type ScreenId = (typeof SCREEN_IDS)[number];
 

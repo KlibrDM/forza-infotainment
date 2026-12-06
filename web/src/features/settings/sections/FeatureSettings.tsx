@@ -7,7 +7,11 @@ import { useSettingsStore } from "@/stores/settingsStore";
 import { useTelemetryStore } from "@/stores/telemetryStore";
 
 const GAME_CONTROLS: { icon: LucideIcon; title: string; description: string }[] = [
-  { icon: Gauge, title: "Auto gearbox", description: "AUTO button at the top of the gear rail: shifts up and down for you" },
+  {
+    icon: Gauge,
+    title: "Auto gearbox",
+    description: "AUTO button at the top of the gear rail, and the Comfort / Dynamic / Sport modes: shifts up and down for you",
+  },
   {
     icon: ArrowUpDown,
     title: "Drag gear selector",

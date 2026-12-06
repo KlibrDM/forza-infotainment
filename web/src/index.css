@@ -6,6 +6,9 @@
 @custom-variant dark (&:is(.dark *));
 /* Short screens (phones in landscape): `short:` trims the vehicle panel. Small 600 px tablets don't count. */
 @custom-variant short (@media (max-height: 480px));
+/* Phones in portrait: too narrow for the layout, so `LandscapeOverlay` asks for landscape. Tablets (600 px and wider,
+   e.g. iPad portrait) still fit. */
+@custom-variant narrow-portrait (@media (orientation: portrait) and (max-width: 599px));
 
 @theme inline {
     --font-heading: var(--font-sans);
@@ -56,6 +59,9 @@
 }
 
 :root {
+    /* Shell widths. The dock's centring spacer is their difference, so change them here only. */
+    --rail-w: 3.5rem;
+    --dock-volume-w: 260px;
     --background: oklch(0.965 0 0);
     --foreground: oklch(0.2 0 0);
     --card: oklch(1 0 0);

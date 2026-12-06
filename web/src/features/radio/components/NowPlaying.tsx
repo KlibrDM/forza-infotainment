@@ -16,7 +16,7 @@ export function NowPlaying() {
   const status = useRadioStore((s) => s.status);
 
   return (
-    <section className="flex shrink-0 items-center gap-4 rounded-2xl bg-muted/40 p-3 lg:w-72 lg:flex-col lg:p-6">
+    <section className="flex shrink-0 items-center gap-4 rounded-2xl bg-muted/40 p-3 lg:w-72 lg:flex-col lg:p-6 mr-5 lg:mr-0">
       <StationArt station={current} className="size-16 rounded-xl text-2xl lg:size-40 lg:rounded-2xl lg:text-5xl" />
       <div className="min-w-0 flex-1 lg:w-full lg:flex-none lg:text-center">
         <p className="truncate text-base font-semibold lg:text-xl">{current?.name ?? "No station"}</p>

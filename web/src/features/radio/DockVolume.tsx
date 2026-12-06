@@ -43,7 +43,7 @@ export function DockVolume() {
   const press = (direction: 1 | -1) => setVolume(stepVolume(volume, muted, direction));
 
   return (
-    <div role="group" aria-label="Radio volume" className="flex w-[260px] shrink-0 items-center gap-1">
+    <div role="group" aria-label="Radio volume" className="flex w-(--dock-volume-w) shrink-0 items-center gap-1">
       <VolumeButton label="Volume down" disabled={level <= 0} onPress={() => press(-1)}>
         {level <= 0 ? <VolumeX className="size-6" strokeWidth={1.75} /> : <Volume1 className="size-6" strokeWidth={1.75} />}
       </VolumeButton>

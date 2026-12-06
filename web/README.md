@@ -44,10 +44,20 @@ at build time; users can also override it at runtime in Settings → Connection.
 ```
 
 Screens open over the map. **Settings** opens over the map and the details panel. The gear rail and dock stay visible.
+From `lg` (1024 px) up the dock buttons are centred on the screen: a spacer as wide as the volume control minus the
+gear rail (`--dock-volume-w` and `--rail-w` in `index.css`) balances the volume. Below `lg` they start on the left.
+
+**Landscape only:** the layout targets landscape screens. On a phone in portrait (narrower than 600 px; the
+`narrow-portrait:` variant in `index.css`) `components/layout/LandscapeOverlay.tsx` covers the app and asks for landscape.
+Tablets in portrait (600 px and wider, e.g. iPad) still get the app. Where the browser supports fullscreen (Android) the
+overlay has a **Go fullscreen** button. Fullscreen (that button or the header one, `hooks/useFullscreen.ts`) also locks
+the screen to landscape with the Screen Orientation API. Android browsers support the lock; iPadOS Safari and desktops
+don't, so the page keeps turning with the device. iPhone Safari has no fullscreen for web pages, so there the overlay
+only shows the text.
 
 **Game controls (Settings → Features):** everything that presses keys in the game is off until the **Game controls**
-checkbox is ticked (`settingsStore.gameControls`, `fi.settings` v3, default off). While off, the AUTO button and the
-convertible / track / drift button are hidden, the gear knob still shows the gear but can't be dragged, the headless
+checkbox is ticked (`settingsStore.gameControls`, `fi.settings` v3, default off). While off, the AUTO button, the drive mode
+buttons (Comfort / Dynamic / Sport) and the convertible / track / drift button are hidden, the gear knob still shows the gear but can't be dragged, the headless
 `AutoGearbox` does nothing, and `TelemetryConnection` drops every `keyPress` before it reaches the host
 (`lib/telemetry/hostMessageGate.ts`), so no feature can press keys behind the setting's back. Unticking it also turns the
 auto gearbox off, so ticking it again later never resumes shifting on its own. The page lists what it enables and warns
@@ -147,7 +157,9 @@ clutch, handbrake, steering), **Engine** (RPM, power, torque, boost, fuel), **Ty
 combined slip, suspension travel per wheel), **Motion** (speed, lateral/longitudinal/vertical g, pitch, roll,
 altitude, distance) and **Session** (position, lap, lap and race times). The **split view** button in its header puts
 the screen next to the map instead of over it: the map keeps half of its column and stays usable, and the vehicle
-panel stays visible. A screen opts in with `splittable: true` in `features/screens/registry.ts`.
+panel stays visible. A screen opts in with `splittable: true` in `features/screens/registry.ts`. Split view needs a
+screen at least 1024 px wide (`lg`). Narrower screens hide the button and show the screen full over the map, also when
+split view was on (for example after rotating or resizing). The choice is kept, so a wide screen shows split view again.
 
 **Dragy** (dock, timer icon, after Live stats) is a performance timer like a Dragy GPS box, and supports split view:
 
@@ -176,8 +188,8 @@ panel stays visible. A screen opts in with `splittable: true` in `features/scree
   tablet), where the car name needs the room.
 - Below the cards, **Best at every rating** lists the car's records at all its ratings, highest PI first (current one highlighted).
 - Class badges come from the PI, using the FH6 classes (`classFromPi` in `features/vehicle/lib/carClass.ts`):
-  D up to 400, C 401-500, B 501-600, A 601-700, S1 701-800, S2 801-900, R 901-998, X 999. The vehicle panel and
-  Register Car use the same ranges; the host's `derived.carClass` uses them too.
+  D up to 400, C 401-500, B 501-600, A 601-700, S1 701-800, S2 801-900, R 901-998, X 999. The vehicle panel uses
+  the same ranges; the host's `derived.carClass` uses them too.
 
 The timer runs in the headless `DragyTracker` (`features/dragy/`, mounted in `App.tsx` like `AutoGearbox`), which is
 active only while `uiStore.activeScreen` is `"dragy"`. It reads every packet through `onTelemetryPacket`
@@ -229,7 +241,7 @@ src/
   api/                 HTTP functions (fetch wrapper, server status, radio-browser.info, cars)
   hooks/
     queries/           TanStack Query hooks + query-key factory (one hook per file)
-    useClock, useWakeLock, useFullscreen
+    useClock, useWakeLock, useFullscreen, useMediaQuery
   stores/              Zustand stores
     telemetryStore     live data from the WebSocket (packet, status, trail)
     settingsStore      persisted user preferences
@@ -258,10 +270,9 @@ src/
     carStats/          Car stats screen: current car's records, filterable / sortable / paged records table
     map/               Leaflet map, car marker, trail, follow, calibration UI
     radio/             RadioEngine (headless audio), MiniPlayer, DockVolume, RadioScreen
-    screens/           screen registry, overlay host, placeholder screens
+    screens/           screen registry, overlay host
     settings/          Settings screen and sections
     menu/              dock menu definitions
-    registration/      "Register Car" action (mutation + toast)
   types/               telemetry + radio types
 ```
 
@@ -345,8 +356,3 @@ telemetry on its own.
   host is older than this feature.
 - The **Dragy** screen (above) sets the records and shows them, per rating.
 - The **Car stats** screen (above) lists every car's records with filters, sorting and paging done by the host.
-
-## Register Car
-
-`useRegisterCarMutation` (`src/hooks/queries`) calls `registerCar` in `src/api/cars.ts`, which is a mock with a fake
-delay. Replace its body with a real `http(...)` POST when the backend exists.

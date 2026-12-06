@@ -92,7 +92,8 @@ The dashboard's **AUTO** button (top of the gear rail) shifts for you: it watche
 press the game's shift keys, which the app simulates on this PC. To use it:
 
 - Turn on **Settings → Features → Game controls** in the dashboard (off by default). Until then the AUTO button, the
-  convertible / track / drift button and dragging the gear knob are hidden or locked, and the dashboard sends no key
+  drive modes (Comfort / Dynamic / Sport), the convertible / track / drift button and dragging the gear knob are hidden
+  or locked, and the dashboard sends no key
   presses at all.
 - Set the game's transmission to **Manual**, so the game doesn't shift on its own.
 - Match the dashboard's keybinds to the game's: defaults **E** (shift up) and **Q** (shift down). Change them in the

@@ -23,6 +23,5 @@ export const queryKeys = {
 };
 
 export const mutationKeys = {
-  registerCar: ["cars", "register"] as const,
   saveCarStats: ["cars", "stats", "save"] as const,
 };
