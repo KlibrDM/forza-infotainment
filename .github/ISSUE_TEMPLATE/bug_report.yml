@@ -1,0 +1,123 @@
+name: Bug report
+description: Something doesn't work or looks wrong.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! The more of this you fill in, the faster it can be fixed.
+        Setup problems (no data arriving, the tablet can't open the screen) are often covered in the
+        README's **Troubleshooting** section.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the problem. What did you see?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: How can someone else make it happen?
+      placeholder: |
+        1. Open the Dragy screen
+        2. Launch from a standstill
+        3. ...
+    validations:
+      required: false
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of the app?
+      options:
+        - Desktop app (Quick Start, Game Setup, Web Server, Logs)
+        - Connection or game data (no data, wrong values)
+        - Vehicle details or gear bar
+        - Map
+        - Radio
+        - Performance timer (Dragy) or Car stats
+        - Live stats
+        - Automatic gearbox or game controls
+        - Settings
+        - Something else
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Shown at the bottom of the desktop app's side menu (for example v1.0.0).
+      placeholder: v1.0.0
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: How do you run the app?
+      options:
+        - Downloaded release (ForzaInfotainment.exe)
+        - From source (launch.bat or python -m forza_infotainment)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: game-platform
+    attributes:
+      label: Where does Forza Horizon 6 run?
+      options:
+        - Same PC as the app, Steam
+        - Same PC as the app, Microsoft Store / Game Pass
+        - Another PC
+        - Xbox
+        - Not relevant (happens without the game)
+    validations:
+      required: true
+
+  - type: input
+    id: screen-device
+    attributes:
+      label: Screen device and browser
+      description: Where you open the infotainment screen.
+      placeholder: e.g. Samsung Galaxy Tab S9, Chrome / iPad Air, Safari / PC, Edge
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Copy the relevant lines from the desktop app's **Logs** page, or from
+        `%APPDATA%\ForzaInfotainment\logs\app.log`. Check them for anything personal before posting.
+      render: text
+    validations:
+      required: false
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or video
+      description: Drag images or a short video here if they help show the problem.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched the existing issues and this hasn't been reported yet.
+          required: true

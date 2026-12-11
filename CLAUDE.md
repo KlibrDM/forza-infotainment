@@ -180,6 +180,9 @@ host's player instead. This is the one place the frontend talks to a non-same-or
 - Prefer extending existing modules and patterns over adding new libraries. If a library is truly needed, say why.
 - Keep modules small and single-purpose. Put pure logic in `lib/` with tests; keep components presentational where
   practical.
-- Document user-facing behaviour in `README.md` (host) or `web/README.md` (web) in the same change.
+- Document changes in the same change: `README.md` is for players (non-technical: what it does, setup, troubleshooting);
+  technical detail goes in `docs/host.md` (host app, API, WebSocket, database, config), `docs/web.md` (screen
+  features and implementation) or `docs/architecture.md` (how the parts fit, threading, security model); contributor
+  setup, commands and release steps go in `CONTRIBUTING.md`. `web/README.md` is only a pointer to these.
 - When unsure about FH6 specifics (menu names, packet layout), say so in docs and code comments rather than
   presenting assumptions as fact.

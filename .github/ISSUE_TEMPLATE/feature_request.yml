@@ -1,0 +1,59 @@
+name: Feature request
+description: Suggest an idea or an improvement.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea! Describe what you'd like to do first; the exact solution can be worked out together.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: What's missing or could be better? What are you trying to do when you run into it?
+      placeholder: e.g. When I'm in a race I'd like to see my lap times without opening Live stats.
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: How could it work?
+      description: Your idea for how it could look or behave. Sketches and screenshots are welcome.
+    validations:
+      required: false
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives
+      description: Other ways you've thought of, or how you work around it today.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of the app?
+      options:
+        - Desktop app
+        - Vehicle details or gear bar
+        - Map
+        - Radio
+        - Performance timer (Dragy) or Car stats
+        - Live stats
+        - Automatic gearbox or game controls
+        - Settings
+        - A new screen
+        - Something else
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I'd like to help build this (see CONTRIBUTING.md).
+          required: false
