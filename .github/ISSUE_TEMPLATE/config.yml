@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Setup help and troubleshooting
+    url: https://github.com/KlibrDM/forza-infotainment#troubleshooting
+    about: No data arriving, the tablet can't open the screen, or the gearbox doesn't shift? Check these fixes first.
+  - name: Report a security problem
+    url: https://github.com/KlibrDM/forza-infotainment/security/advisories/new
+    about: Please report security problems privately, not in a public issue.
