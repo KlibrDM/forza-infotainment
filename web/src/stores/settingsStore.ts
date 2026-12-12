@@ -1,10 +1,14 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
+import type { Season } from "@/lib/map/season";
+
 export type Theme = "dark" | "light";
 export type SpeedUnit = "kmh" | "mph";
 export type TempUnit = "c" | "f";
 export type MapViewMode = "north" | "car";
+/** "auto" follows the game's weekly rotation (`SEASON_SCHEDULE`); a season pins that map image. */
+export type MapSeasonSetting = "auto" | Season;
 
 type SettingsState = {
   theme: Theme;
@@ -16,6 +20,8 @@ type SettingsState = {
   /** "north" = classic north-up map; "car" = heading-up, car near the bottom, tilted. */
   mapViewMode: MapViewMode;
   mapShowTrail: boolean;
+  /** Which season's map image to show (season buttons, top-left of the map). */
+  mapSeason: MapSeasonSetting;
   keepScreenAwake: boolean;
   /**
    * Settings → Features: lets this screen press keys in the game through the host (auto gearbox, drag gear selector,
@@ -43,6 +49,7 @@ export const useSettingsStore = create<SettingsState>()(
       mapFollowCar: true,
       mapViewMode: "north",
       mapShowTrail: true,
+      mapSeason: "auto",
       keepScreenAwake: true,
       gameControls: false,
       radioOnHost: false,
@@ -50,7 +57,8 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: "fi.settings",
-      version: 4, // v2 added mapViewMode, v3 gameControls, v4 radioOnHost (missing keys fall back to the defaults above)
+      // v2 added mapViewMode, v3 gameControls, v4 radioOnHost, v5 mapSeason (missing keys fall back to the defaults above)
+      version: 5,
       migrate: (persisted) => persisted as SettingsState,
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => {

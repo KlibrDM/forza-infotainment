@@ -123,7 +123,7 @@ CI (`.github/workflows/ci.yml`) runs the same checks on every push and pull requ
 
 ### Map images
 
-Only map files whitelisted in `.gitignore` are tracked (`autumn.webp`, `placeholder.svg`). Keep large originals outside
+Only map files whitelisted in `.gitignore` are tracked (`spring.webp`, `summer.webp`, `autumn.webp`, `winter.webp`, `placeholder.svg`). Keep large originals outside
 `web/public/`, because Vite copies everything there into every build and the `.exe`. Re-encoding a map is fine only at
 the same pixel size, or its calibration breaks. To add or calibrate a map, see
 [docs/web.md](docs/web.md#adding-your-map) and [web/public/maps/README.md](web/public/maps/README.md).

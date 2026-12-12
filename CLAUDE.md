@@ -151,6 +151,8 @@ src/features/<x>/ feature code: components/, hooks/, lib/ local to the feature
   (least-squares similarity for 2+ points, affine for 3+). Leaflet uses `CRS.Simple`; convert only through
   `features/map/lib/coords.ts` (`lat = -y`, `lng = x`).
 - Re-encoding the map is fine **only at the same pixel size**; otherwise the calibration breaks.
+- Season maps (`MAP_CONFIG.seasonImages`) share the map's `id` and calibration, so they must keep one layout. The
+  Auto season comes from `SEASON_SCHEDULE` (weekly, Thursday 14:30 UTC) via the pure `lib/map/season.ts`.
 - Ship calibrations by exporting from the in-app panel and pasting into `DEFAULT_CALIBRATION`. Keep the math pure
   and covered by `calibration.test.ts`.
 
@@ -167,7 +169,7 @@ host's player instead. This is the one place the frontend talks to a non-same-or
 
 - **Never commit** `.venv/`, `node_modules/`, `web/dist/`, PyInstaller `build/`, `dist/`, `*.spec`, `.env*`
   (except `web/.env.example`), logs, or personal settings (`.claude/settings.local.json`).
-- **Map images:** only files explicitly whitelisted in `.gitignore` are tracked (`autumn.webp`, `placeholder.svg`).
+- **Map images:** only files explicitly whitelisted in `.gitignore` are tracked (`spring.webp`, `summer.webp`, `autumn.webp`, `winter.webp`, `placeholder.svg`).
   Keep published maps well under 50 MB (GitHub's warning threshold). Large originals stay local and **outside**
   `web/public/`, because Vite copies everything in `public/` into every build and the `.exe`.
 - Line endings are normalised by `.gitattributes` (LF; `.bat`/`.ps1` CRLF).
