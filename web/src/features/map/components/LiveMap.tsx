@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settingsStore";
 
 type Props = {
+  /** Map image to show (the current season's, see `useMapSeason`). */
+  imageUrl: string;
   projection: MapProjection;
   calibrating: boolean;
   carView: boolean;
@@ -25,6 +27,7 @@ type Props = {
  * For very large maps (> ~16k px) switch ImageOverlay to a TileLayer of pre-cut tiles.
  */
 export function LiveMap({
+  imageUrl,
   projection,
   calibrating,
   carView,
@@ -53,7 +56,7 @@ export function LiveMap({
       className={cn("h-full w-full", calibrating && "cursor-crosshair")}
     >
       <ImageOverlay
-        url={MAP_CONFIG.imageUrl}
+        url={imageUrl}
         bounds={IMAGE_BOUNDS}
         eventHandlers={{ error: onImageError }}
       />

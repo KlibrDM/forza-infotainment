@@ -3,13 +3,14 @@ import { Crosshair, ImageOff } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { MAP_CONFIG } from "@/config/map";
 import { CalibrationPanel } from "@/features/map/components/CalibrationPanel";
 import { CarCentricFrame } from "@/features/map/components/CarCentricFrame";
 import { LiveMap } from "@/features/map/components/LiveMap";
 import { MapControls } from "@/features/map/components/MapControls";
 import { NoDataOverlay } from "@/features/map/components/NoDataOverlay";
+import { SeasonSwitcher } from "@/features/map/components/SeasonSwitcher";
 import { useMapProjection } from "@/features/map/hooks/useMapProjection";
+import { useMapSeason } from "@/features/map/hooks/useMapSeason";
 import { useGameFeed } from "@/features/telemetry/useGameFeed";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useUiStore } from "@/stores/uiStore";
@@ -20,7 +21,10 @@ export function MapPanel() {
   const mapMode = useUiStore((s) => s.mapMode);
   const setMapMode = useUiStore((s) => s.setMapMode);
   const [map, setMap] = useState<L.Map | null>(null);
-  const [imageMissing, setImageMissing] = useState(false);
+  const season = useMapSeason();
+  // Remember which image failed, so switching season retries (and clears the notice) on its own.
+  const [missingImageUrl, setMissingImageUrl] = useState<string | null>(null);
+  const imageMissing = missingImageUrl === season.imageUrl;
   const calibrating = mapMode === "calibrate";
   const feed = useGameFeed();
   const viewMode = useSettingsStore((s) => s.mapViewMode);
@@ -40,14 +44,16 @@ export function MapPanel() {
     <div className="relative h-full w-full bg-map-bg">
       <CarCentricFrame active={carView} projection={projection}>
         <LiveMap
+          imageUrl={season.imageUrl}
           projection={projection}
           calibrating={calibrating}
           carView={carView}
           onReady={setMap}
-          onImageError={() => setImageMissing(true)}
+          onImageError={() => setMissingImageUrl(season.imageUrl)}
         />
       </CarCentricFrame>
       <MapControls map={map} />
+      {season.season && <SeasonSwitcher season={season} />}
 
       {imageMissing && (
         <div className="pointer-events-none absolute inset-0 z-[900] flex items-center justify-center p-6">
@@ -55,7 +61,7 @@ export function MapPanel() {
             <ImageOff className="mx-auto mb-2 size-8 text-muted-foreground" />
             <p className="font-semibold">Map image not found</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Add <code className="font-mono">{MAP_CONFIG.imageUrl}</code> to <code className="font-mono">web/public</code>, or
+              Add <code className="font-mono">{season.imageUrl}</code> to <code className="font-mono">web/public</code>, or
               switch to the bundled placeholder in <code className="font-mono">src/config/map.ts</code>.
             </p>
           </div>

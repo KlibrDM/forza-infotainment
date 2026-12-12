@@ -1,4 +1,5 @@
 import type { CalibrationData } from "@/lib/map/calibration";
+import { WEEK_MS, type Season, type SeasonSchedule } from "@/lib/map/season";
 import type { MapViewMode } from "@/stores/settingsStore";
 
 /** Leaflet zoom levels: 0 = 1:1 image pixels, each +1 doubles the size, negative = zoomed out. Multiples of 0.25. */
@@ -15,6 +16,11 @@ export type MapConfig = {
   name: string;
   /** Served from /public. Any format the browser can show (jpg/png/webp/svg). */
   imageUrl: string;
+  /**
+   * Optional image per season, each with the same pixel size and layout as `imageUrl` (they share the map's id and
+   * calibration). When set, the map shows season buttons and can follow `SEASON_SCHEDULE`.
+   */
+  seasonImages?: Record<Season, string>;
   /** Intrinsic pixel size of the image. Calibration points use these pixel coordinates. */
   width: number;
   height: number;
@@ -60,13 +66,20 @@ export const PLACEHOLDER_CALIBRATION: CalibrationData = {
 };
 
 /**
- * Active map (8192 x 8192 WebP, shipped in web/public/maps).
+ * Active map: one 8192 x 8192 WebP per season, shipped in web/public/maps, all with the same layout.
+ * The id is still "autumn-v1" (the first image) so shipped and saved calibrations keep working for every season.
  * Set this to PLACEHOLDER_MAP_CONFIG to use the generated placeholder instead.
  */
 export const MAP_CONFIG: MapConfig = {
   id: "autumn-v1",
-  name: "Autumn map",
+  name: "Season map",
   imageUrl: "/maps/autumn.webp",
+  seasonImages: {
+    spring: "/maps/spring.webp",
+    summer: "/maps/summer.webp",
+    autumn: "/maps/autumn.webp",
+    winter: "/maps/winter.webp",
+  },
   width: 8192,
   height: 8192,
   zoom: {
@@ -117,6 +130,17 @@ export const DEFAULT_CALIBRATION: CalibrationData = {
   method: "auto",
   mirror: true,
   headingOffsetDeg: 0,
+};
+
+/**
+ * The game's season rotation, used by the map's "Auto" season: a new season every Thursday at 14:30 UTC, in the order
+ * spring, summer, autumn, winter. Anchored on a known change (autumn started on 2026-12-10); if the game ever shifts
+ * the rotation, update the anchor to any later change.
+ */
+export const SEASON_SCHEDULE: SeasonSchedule = {
+  anchorMs: Date.UTC(2026, 11, 10, 14, 30), // months are 0-based: 11 = December
+  anchorSeason: "autumn",
+  periodMs: WEEK_MS,
 };
 
 /** Every shipped calibration, looked up by map id. */

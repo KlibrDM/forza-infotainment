@@ -15,7 +15,8 @@ your home network, and put it next to your wheel or monitor.
 
 - **Live car details:** speed, RPM, gear, the car's name, class and PI, and a top-down car that steers with you.
 - **Live map:** your car's position on the map of the game world, either north-up or a GPS-style view that turns with
-  the car.
+  the car. The map follows the game's weekly season (spring, summer, autumn, winter), or you can pick a season with
+  the buttons in its top-left corner.
 - **Radio:** thousands of internet radio stations, picked by country, with a mini player and volume controls always at
   hand. It can play on the screen itself or through your PC's speakers.
 - **Performance timer:** times 0-60 mph, 0-100 mph, the quarter mile and top speed, like a drag timer. Your best results
@@ -146,8 +147,11 @@ Found a bug or have an idea? [Open an issue](../../issues). Want to help build i
 ## Credits and license
 
 - The code is [MIT licensed](LICENSE).
-- The map artwork (`web/public/maps/autumn.webp`) is **not** covered by the MIT license; any rights in it belong to its
-  respective owners.
+- The season maps (`web/public/maps/*.webp`) come from
+  [these high-resolution FH6 seasonal maps](https://www.reddit.com/r/ForzaHorizon/comments/1td6qzb/8096x_hires_seasonal_maps_of_fh6_from_the_early/)
+  shared on r/ForzaHorizon. The map artwork is **not** covered by the MIT license; any rights in it belong to its
+  respective owners. The road lines drawn on the maps are pulled from
+  [forzagarage.com's world map](https://forzagarage.com/map/).
 - Car names come from the community-maintained
   [FH6 car ordinal list](https://gist.github.com/HDR/0659d1717bc61504bf83750628963f4f) by its GitHub author (MIT, see
   `forza_infotainment/data/fh6_car_ordinals.LICENSE.txt`). It is not an official Forza source, so a few cars may be

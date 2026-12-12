@@ -222,6 +222,16 @@ perspective like a GPS. Car view always follows the car and disables dragging; u
 choice is remembered, and calibration always uses the north-up view. Implemented in
 `features/map/components/CarCentricFrame.tsx` (CSS transforms; tilt/anchor constants at the top of the file).
 
+**Seasons** (top-left buttons on the map): **Auto** (the default) or a pinned **spring / summer / autumn / winter**
+map. Auto follows the game's weekly rotation: a new season every Thursday at 14:30 UTC, in the order spring → summer →
+autumn → winter → spring. The rotation is `SEASON_SCHEDULE` in `config/map.ts`, anchored on a known change (autumn
+started on 2026-12-10); `lib/map/season.ts` counts whole weeks from that anchor in UTC epoch milliseconds, so year
+changes, leap days and daylight saving need no special handling (tests in `season.test.ts`). In Auto, the season
+showing is tinted; the button's tooltip says when the next change happens (local time).
+`features/map/hooks/useMapSeason.ts` re-checks at least once a minute and wakes exactly at the change, so a device
+that slept or had its clock changed catches up. All season images share the map's `id` and calibration; the choice
+(`settingsStore.mapSeason`) is remembered per device. Maps without `seasonImages` (the placeholder) hide the buttons.
+
 ## Project structure
 
 ```
@@ -242,9 +252,10 @@ web/src/
   lib/
     telemetry/         framework-agnostic WebSocket client (reconnect, ping)
     map/calibration.ts world→image transform math (+ tests)
+    map/season.ts      weekly season rotation: season at a time, next change (+ tests)
     radio/             radio-browser.info response mapping and country search (+ tests)
     format.ts          units, lap times (dayjs)
-  config/              env/endpoints, map image, radio-browser.info mirrors, default keybinds
+  config/              env/endpoints, map images + season rotation, radio-browser.info mirrors, default keybinds
   components/
     ui/                shadcn/ui primitives (add more: npx shadcn@latest add <name>)
     layout/            InfotainmentShell, GearRail, Dock
@@ -286,6 +297,8 @@ per file in `hooks/queries/`, keys from `queryKeys`.
 2. In `config/map.ts` set `imageUrl`, `width`, `height` (the image's pixel size), a new `id`, and optionally
    `zoom`: `min`, `max` and `initial` zoom for each view (`north` and `car`; 0 = 1:1 pixels, each +1 doubles the
    size). The map jumps to a view's `initial` zoom when the app starts and whenever you switch to that view.
+   For a map with one image per season, also set `seasonImages` (`spring`, `summer`, `autumn`, `winter`); they must
+   all have the same pixel size and layout, since they share the map's `id` and calibration.
 3. Open the app, tap the **crosshair** button on the map (or Settings → Map → Calibrate):
    - drive to a recognisable spot → **Capture car position** → tap the same spot on the map
    - repeat for 4+ points spread across the map; drag pins to fine-tune
