@@ -351,12 +351,17 @@ radio. The browser calls it directly (it sends CORS headers); nothing goes throu
 needs internet access for the radio.
 
 - **Media screen:** with no country chosen yet it opens on the **country list** (searchable). Pick a country to see
-  its **top 20 stations by votes**; **‹ Countries** goes back to the list. The country and the selected station are
+  its **stations, most voted first**, in pages of 30 (radio-browser's `offset`/`limit`) with first / previous / next /
+  last buttons under the list. The page count comes from the country's station count; a short page from the API also
+  ends the list, in case that count is a little off. Previous/next station plays through the page the station was
+  picked from. **‹ Countries** goes back to the list. The country and the selected station are
   remembered (`fi.radio` in localStorage), so the next visit opens straight on that country's stations and the
-  station can be played again right away, even from the mini player in the vehicle panel. On wide screens (`lg`,
-  1024 px+) now playing is a tall column beside the lists; below that it is one compact row above them (the volume is
-  left to the dock), and the lists keep at least 256 px of height, so on phones the screen scrolls instead of hiding
-  them.
+  station can be played again right away, even from the mini player in the vehicle panel. The layout follows the
+  screen's own width (a container query, not the window's): from 38rem (608 px of content) now playing is a tall
+  column beside the lists; below that it is one compact row above them (the volume is left to the dock). So in split
+  view it sits on top up to a window about 1820 px wide (side by side at 1920 px), and full over the map it only
+  stacks on windows narrower than about 1045 px. The lists keep at least 256 px of height, so on phones the screen
+  scrolls instead of hiding them.
 - **Playback** uses the station's `url_resolved` stream URL from the API in an `<audio>` element. Previous/next step
   through the list the station was picked from. Some streams (HLS on some browsers, or `http://` streams when the
   app itself is served over `https://`) may not play; the player then shows an error toast.

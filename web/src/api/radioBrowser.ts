@@ -2,16 +2,16 @@ import {
   RADIO_BROWSER_DISCOVERY_URL,
   RADIO_BROWSER_FALLBACK_SERVERS,
   RADIO_BROWSER_TIMEOUT_MS,
-  RADIO_TOP_STATIONS_LIMIT,
+  RADIO_STATIONS_PAGE_SIZE,
 } from "@/config/radioBrowser";
 import {
   toRadioCountries,
   toServerUrls,
-  toTopStations,
+  toStationsPage,
   type RadioBrowserCountry,
   type RadioBrowserStation,
 } from "@/lib/radio/radioBrowser";
-import type { RadioCountry, RadioStation } from "@/types/radio";
+import type { RadioCountry, RadioStationsPage } from "@/types/radio";
 
 /**
  * radio-browser.info client (external service, not the Python host app).
@@ -74,15 +74,20 @@ export async function getRadioCountries(signal?: AbortSignal): Promise<RadioCoun
   return toRadioCountries(Array.isArray(raw) ? raw : []);
 }
 
-/** The most voted working stations of a country. */
-export async function getTopRadioStations(countryCode: string, signal?: AbortSignal): Promise<RadioStation[]> {
+/** One page of a country's working stations, most voted first, starting at `offset`. */
+export async function getRadioStationsPage(
+  countryCode: string,
+  offset: number,
+  signal?: AbortSignal,
+): Promise<RadioStationsPage> {
   const params = new URLSearchParams({
     countrycode: countryCode,
     order: "votes",
     reverse: "true",
     hidebroken: "true",
-    limit: String(RADIO_TOP_STATIONS_LIMIT),
+    limit: String(RADIO_STATIONS_PAGE_SIZE),
+    offset: String(offset),
   });
   const raw = await radioBrowser<RadioBrowserStation[]>(`/json/stations/search?${params}`, signal);
-  return toTopStations(Array.isArray(raw) ? raw : [], RADIO_TOP_STATIONS_LIMIT);
+  return toStationsPage(Array.isArray(raw) ? raw : [], offset, RADIO_STATIONS_PAGE_SIZE);
 }

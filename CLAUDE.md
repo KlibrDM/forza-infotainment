@@ -165,7 +165,7 @@ src/features/<x>/ feature code: components/, hooks/, lib/ local to the feature
 
 Stations come from the external **radio-browser.info** API, called directly from the browser (`src/api/radioBrowser.ts`,
 mirror list in `src/config/radioBrowser.ts`, pure mapping + tests in `src/lib/radio/`). The Media screen shows a
-country list, then that country's top 20 stations by votes; `radioStore` persists the country, the selected station
+country list, then that country's stations by votes, in pages of 30; `radioStore` persists the country, the selected station
 and its list. `kind: "stream"` → `<audio>`, `kind: "embed"` → hidden iframe. UI talks only to `radioStore`; only
 `RadioEngine` touches media elements; with `settingsStore.radioOnHost` it plays nothing and `useHostRadio` drives the
 host's player instead. This is the one place the frontend talks to a non-same-origin host.
