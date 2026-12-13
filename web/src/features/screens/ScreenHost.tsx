@@ -47,7 +47,7 @@ export function ScreenHost() {
       aria-modal="false"
       aria-label={title}
       className={cn(
-        "z-[1100] flex flex-col overflow-hidden rounded-2xl bg-panel shadow-2xl backdrop-blur-xl",
+        "z-[1100] flex flex-col overflow-hidden rounded-2xl bg-panel shadow-2xl",
         "animate-in duration-200 fade-in-0 slide-in-from-bottom-4",
         split
           ? "relative min-w-0 flex-1"

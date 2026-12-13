@@ -57,7 +57,7 @@ export function MapPanel() {
 
       {imageMissing && (
         <div className="pointer-events-none absolute inset-0 z-[900] flex items-center justify-center p-6">
-          <div className="max-w-md rounded-2xl bg-background/90 p-5 text-center shadow-xl backdrop-blur">
+          <div className="max-w-md rounded-2xl bg-background p-5 text-center shadow-xl">
             <ImageOff className="mx-auto mb-2 size-8 text-muted-foreground" />
             <p className="font-semibold">Map image not found</p>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -70,7 +70,7 @@ export function MapPanel() {
 
       {!projection.result && !calibrating && (
         <div className="absolute inset-x-0 bottom-4 z-[1000] flex justify-center px-4">
-          <div className="flex items-center gap-3 rounded-2xl bg-background/90 px-4 py-3 shadow-xl backdrop-blur">
+          <div className="flex items-center gap-3 rounded-2xl bg-background px-4 py-3 shadow-xl">
             <p className="text-sm">The map isn't calibrated yet, so the car can't be shown.</p>
             <Button size="sm" onClick={() => setMapMode("calibrate")}>
               <Crosshair /> Calibrate
