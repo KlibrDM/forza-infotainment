@@ -26,7 +26,10 @@ const carIcon = L.divIcon({
     </div>`,
 });
 
-/** Live car position. Heading and size are applied through CSS variables to avoid re-creating the icon. */
+/**
+ * Live car position. Heading and size are applied through CSS variables to avoid re-creating the icon. In the car
+ * view the CSS turns the marker with the map's own angle instead (`--map-heading`, see CarCentricFrame).
+ */
 export function CarMarker({ projection }: { projection: MapProjection }) {
   const position = useTelemetryStore(
     useShallow((s) =>
@@ -36,8 +39,7 @@ export function CarMarker({ projection }: { projection: MapProjection }) {
     ),
   );
   const markerRef = useRef<L.Marker>(null);
-  // Continuous (unwrapped) heading: the raw heading jumps 360° when the car faces south, and the CSS rotation
-  // transition would animate that jump as a full spin the other way.
+  // Continuous (unwrapped) heading, so the angle never jumps by 360° when the car faces south.
   const angleRef = useRef(0);
   const map = useMap();
   const [large, setLarge] = useState(() => map.getZoom() >= LARGE_MARKER_MIN_ZOOM);

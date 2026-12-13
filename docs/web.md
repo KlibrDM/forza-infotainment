@@ -32,8 +32,10 @@ overrides the WebSocket URL at build time; users can also override it at runtime
 ```
 
 Screens open over the map. **Settings** opens over the map and the details panel. The gear rail and dock stay visible.
-From `lg` (1024 px) up the dock buttons are centred on the screen: a spacer as wide as the volume control minus the
-gear rail (`--dock-volume-w` and `--rail-w` in `index.css`) balances the volume. Below `lg` they start on the left.
+From `lg` (1024 px) up a spacer balances the volume control so the dock buttons sit in the middle: up to `2xl` it is
+as wide as the volume control (`--dock-volume-w` in `index.css`), so the buttons are centred on the dock beside the gear
+rail; from `2xl` (1536 px) it is that minus the gear rail (`--rail-w`), so they are centred on the whole screen. Below
+`lg` they start on the left.
 
 **Landscape only:** the layout targets landscape screens. On a phone in portrait (narrower than 600 px; the
 `narrow-portrait:` variant in `index.css`) `components/layout/LandscapeOverlay.tsx` covers the app and asks for landscape.
@@ -150,6 +152,11 @@ panel stays visible. A screen opts in with `splittable: true` in `features/scree
 screen at least 1024 px wide (`lg`). Narrower screens hide the button and show the screen full over the map, also when
 split view was on (for example after rotating or resizing). The choice is kept, so a wide screen shows split view again.
 
+The **vehicle panel** is 31% of the window wide, but never more than a third of the area beside the gear rail (minus
+the gaps), and always between 300 and 440 px (`--details-w` in `components/layout/InfotainmentShell.tsx`). So in split
+view on smaller screens the vehicle panel, map and screen are three equal columns, while big screens keep the map
+wider. Below 1024 px there is no split view and the panel keeps 300 px, since its content gets cramped below that.
+
 **Dragy** (dock, timer icon, after Live stats) is a performance timer like a Dragy GPS box, and supports split view:
 
 - **Only tracks while the screen is open** (full or split view), and the screen says so. Nothing is timed or saved
@@ -218,9 +225,14 @@ assumed to report pauses through `isRaceOn` like FH4/FH5.
 
 **Map views** (top-right buttons on the map): the default north-up map, or a **car view** (navigation icon) where the
 map rotates around the car so it always points up, the car sits near the bottom of the map, and the map is tilted in
-perspective like a GPS. Car view always follows the car and disables dragging; use the compass button to go back. The
+perspective like a GPS. Car view always follows the car and disables dragging, as well as pinch, scroll wheel and
+double-tap zoom (they zoom around the finger or cursor and would move the car off centre), so only the zoom buttons
+zoom; use the compass button to go back. The
 choice is remembered, and calibration always uses the north-up view. Implemented in
-`features/map/components/CarCentricFrame.tsx` (CSS transforms; tilt/anchor constants at the top of the file).
+`features/map/components/CarCentricFrame.tsx` (CSS transforms; tilt/anchor constants at the top of the file). The
+car marker turns by the map's own angle (`--map-heading`, set in the same style update), so it always points straight
+up, even when the screen lags. The marker has no CSS transition: one restarted every frame made it flicker on slow
+devices.
 
 **Map tiles:** each season map (8192 × 8192 px) is cut into 512 px WebP tiles in `public/maps/tiles/<season>/{x}/{y}.webp`
 (column, row), so the screen only loads and draws the tiles in view instead of one huge image, which weaker devices

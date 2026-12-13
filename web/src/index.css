@@ -178,6 +178,13 @@
   background: var(--map-bg);
   font-family: inherit;
 }
+/*
+ * Car view turns off Leaflet's drag and pinch handlers (FollowController), which also drops their touch-action rules.
+ * The body allows pinch-zoom (`manipulation`), so without this a pinch on the map would zoom the whole page.
+ */
+[data-car-view] .leaflet-container {
+  touch-action: none;
+}
 
 @layer components {
   /* Gear rail background: a fine grid of dots (works with any bg-* colour underneath). */
@@ -191,10 +198,21 @@
     background-position: center;
   }
 
-  /* Car marker is rotated and scaled via CSS variables to avoid re-creating the icon each frame. */
+  /*
+   * Car marker is rotated and scaled via CSS variables to avoid re-creating the icon each frame. No transition: it
+   * would start a new compositor animation on every telemetry frame, and slow devices then lose the marker's layer
+   * for a frame (it flickers). Updates arrive every animation frame, so it turns smoothly without one.
+   */
   .car-marker {
     transform: rotate(var(--heading, 0deg)) scale(var(--marker-scale, 1));
-    transition: transform 80ms linear;
+  }
+  /*
+   * Car view (CarCentricFrame, which sets data-car-view and --map-heading): the map is turned by -heading around the
+   * car, and the marker by the very same angle from the same style update, so it always points straight up, even
+   * when frames arrive late.
+   */
+  [data-car-view] .car-marker {
+    transform: rotate(var(--map-heading, 0deg)) scale(var(--marker-scale, 1));
   }
 }
 /* Countdown bars (Dragy save / reset): fills left to right; started part-way with a negative animation-delay. */
