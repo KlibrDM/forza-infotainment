@@ -25,10 +25,7 @@ coverage/
 web/public/maps/*
 !web/public/maps/README.md
 !web/public/maps/placeholder.svg
-!web/public/maps/autumn.webp
-!web/public/maps/spring.webp
-!web/public/maps/summer.webp
-!web/public/maps/winter.webp
+!web/public/maps/tiles/
 
 # Local working files (map experiments, third-party data, renders) that are never published
 .internal/

@@ -147,7 +147,7 @@ Found a bug or have an idea? [Open an issue](../../issues). Want to help build i
 ## Credits and license
 
 - The code is [MIT licensed](LICENSE).
-- The season maps (`web/public/maps/*.webp`) come from
+- The season maps (`web/public/maps/tiles/`) come from
   [these high-resolution FH6 seasonal maps](https://www.reddit.com/r/ForzaHorizon/comments/1td6qzb/8096x_hires_seasonal_maps_of_fh6_from_the_early/)
   shared on r/ForzaHorizon. The map artwork is **not** covered by the MIT license; any rights in it belong to its
   respective owners. The road lines drawn on the maps are pulled from

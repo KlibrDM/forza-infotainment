@@ -13,8 +13,8 @@ export type MapSeason = {
   rotationSeason: Season;
   /** When the rotation moves to the next season (epoch ms). */
   nextChangeMs: number;
-  /** Image to show. */
-  imageUrl: string;
+  /** Image (or tile URL template) to show. */
+  url: string;
 };
 
 // Re-check at least this often, so a device that slept or had its clock changed catches up.
@@ -42,18 +42,18 @@ function useRotationSeason(): { season: Season; nextChangeMs: number } {
   return { season, nextChangeMs };
 }
 
-/** Which season's map to show and its image URL. Use once (in `MapPanel`) and pass the result down. */
+/** Which season's map to show and its URL. Use once (in `MapPanel`) and pass the result down. */
 export function useMapSeason(): MapSeason {
   const setting = useSettingsStore((s) => s.mapSeason);
   const rotation = useRotationSeason();
-  const images = MAP_CONFIG.seasonImages;
-  const season = images ? (setting === "auto" ? rotation.season : setting) : null;
+  const urls = MAP_CONFIG.seasonUrls;
+  const season = urls ? (setting === "auto" ? rotation.season : setting) : null;
 
   return {
     setting,
     season,
     rotationSeason: rotation.season,
     nextChangeMs: rotation.nextChangeMs,
-    imageUrl: images && season ? images[season] : MAP_CONFIG.imageUrl,
+    url: urls && season ? urls[season] : MAP_CONFIG.url,
   };
 }

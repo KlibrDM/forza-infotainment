@@ -5,6 +5,7 @@ import { MAP_CONFIG } from "@/config/map";
 import { CalibrationLayer } from "@/features/map/components/CalibrationLayer";
 import { CarMarker } from "@/features/map/components/CarMarker";
 import { FollowController } from "@/features/map/components/FollowController";
+import { TileMapLayer } from "@/features/map/components/TileMapLayer";
 import { TrailLayer } from "@/features/map/components/TrailLayer";
 import { ViewZoomController } from "@/features/map/components/ViewZoomController";
 import type { MapProjection } from "@/features/map/hooks/useMapProjection";
@@ -13,21 +14,22 @@ import { cn } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settingsStore";
 
 type Props = {
-  /** Map image to show (the current season's, see `useMapSeason`). */
-  imageUrl: string;
+  /** Map image or tile URL template to show (the current season's, see `useMapSeason`). */
+  url: string;
   projection: MapProjection;
   calibrating: boolean;
   carView: boolean;
   onReady: (map: L.Map) => void;
-  onImageError: () => void;
+  /** Called with the url when the image (or every tile in view) failed to load. */
+  onImageError: (url: string) => void;
 };
 
 /**
- * Pixel-space map (CRS.Simple) showing a single large image.
- * For very large maps (> ~16k px) switch ImageOverlay to a TileLayer of pre-cut tiles.
+ * Pixel-space map (CRS.Simple) showing the map image: as tiles when `MAP_CONFIG.tiles` is set (only the tiles in view
+ * are loaded and drawn), otherwise as a single image.
  */
 export function LiveMap({
-  imageUrl,
+  url,
   projection,
   calibrating,
   carView,
@@ -36,6 +38,7 @@ export function LiveMap({
 }: Props) {
   const showTrail = useSettingsStore((s) => s.mapShowTrail);
   const zoom = MAP_CONFIG.zoom[carView ? "car" : "north"];
+  const tiles = MAP_CONFIG.tiles;
 
   return (
     <MapContainer
@@ -53,13 +56,16 @@ export function LiveMap({
       wheelPxPerZoomLevel={90}
       zoomControl={false}
       attributionControl={false}
+      // Tiles appear at once, as the single image did, without per-frame fade work.
+      fadeAnimation={false}
       className={cn("h-full w-full", calibrating && "cursor-crosshair")}
     >
-      <ImageOverlay
-        url={imageUrl}
-        bounds={IMAGE_BOUNDS}
-        eventHandlers={{ error: onImageError }}
-      />
+      {tiles ? (
+        // The car view's map box is already much larger than what shows on screen, so it needs no extra tiles.
+        <TileMapLayer url={url} tiles={tiles} preloadTiles={carView ? 0 : 1} onMissing={onImageError} />
+      ) : (
+        <ImageOverlay url={url} bounds={IMAGE_BOUNDS} eventHandlers={{ error: () => onImageError(url) }} />
+      )}
       {showTrail && <TrailLayer projection={projection} />}
       {calibrating && <CalibrationLayer projection={projection} />}
       <CarMarker projection={projection} />

@@ -3,6 +3,7 @@ import { Crosshair, ImageOff } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { MAP_CONFIG } from "@/config/map";
 import { CalibrationPanel } from "@/features/map/components/CalibrationPanel";
 import { CarCentricFrame } from "@/features/map/components/CarCentricFrame";
 import { LiveMap } from "@/features/map/components/LiveMap";
@@ -22,9 +23,9 @@ export function MapPanel() {
   const setMapMode = useUiStore((s) => s.setMapMode);
   const [map, setMap] = useState<L.Map | null>(null);
   const season = useMapSeason();
-  // Remember which image failed, so switching season retries (and clears the notice) on its own.
+  // Remember which image (or tile set) failed, so switching season retries (and clears the notice) on its own.
   const [missingImageUrl, setMissingImageUrl] = useState<string | null>(null);
-  const imageMissing = missingImageUrl === season.imageUrl;
+  const imageMissing = missingImageUrl === season.url;
   const calibrating = mapMode === "calibrate";
   const feed = useGameFeed();
   const viewMode = useSettingsStore((s) => s.mapViewMode);
@@ -44,12 +45,12 @@ export function MapPanel() {
     <div className="relative h-full w-full bg-map-bg">
       <CarCentricFrame active={carView} projection={projection}>
         <LiveMap
-          imageUrl={season.imageUrl}
+          url={season.url}
           projection={projection}
           calibrating={calibrating}
           carView={carView}
           onReady={setMap}
-          onImageError={() => setMissingImageUrl(season.imageUrl)}
+          onImageError={setMissingImageUrl}
         />
       </CarCentricFrame>
       <MapControls map={map} />
@@ -59,10 +60,16 @@ export function MapPanel() {
         <div className="pointer-events-none absolute inset-0 z-[900] flex items-center justify-center p-6">
           <div className="max-w-md rounded-2xl bg-background p-5 text-center shadow-xl">
             <ImageOff className="mx-auto mb-2 size-8 text-muted-foreground" />
-            <p className="font-semibold">Map image not found</p>
+            <p className="font-semibold">{MAP_CONFIG.tiles ? "Map tiles not found" : "Map image not found"}</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Add <code className="font-mono">{season.imageUrl}</code> to <code className="font-mono">web/public</code>, or
-              switch to the bundled placeholder in <code className="font-mono">src/config/map.ts</code>.
+              Add <code className="font-mono">{season.url}</code> to <code className="font-mono">web/public</code>
+              {MAP_CONFIG.tiles && (
+                <>
+                  {" "}
+                  (cut with <code className="font-mono">tools/make_map_tiles.py</code>)
+                </>
+              )}
+              , or switch to the bundled placeholder in <code className="font-mono">src/config/map.ts</code>.
             </p>
           </div>
         </div>
