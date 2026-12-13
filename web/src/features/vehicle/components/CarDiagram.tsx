@@ -41,15 +41,12 @@ export function CarDiagram() {
         {LAYOUT.map(({ wheel, x, y, front }) => {
           const cx = x + WHEEL_W / 2;
           const cy = y + WHEEL_H / 2;
+          // An SVG transform attribute, painted with the rest of the car. A CSS transform with a transition here
+          // started a new compositor animation on every telemetry frame, giving each wheel its own GPU layer; when a
+          // slow device couldn't raster those layers in time, the wheels vanished for a frame. Updates arrive every
+          // animation frame anyway, so the wheels still turn smoothly without the transition.
           return (
-            <g
-              key={wheel}
-              style={{
-                transform: front ? `rotate(${angle}deg)` : undefined,
-                transformOrigin: `${cx}px ${cy}px`,
-                transition: "transform 60ms linear",
-              }}
-            >
+            <g key={wheel} transform={front ? `rotate(${angle} ${cx} ${cy})` : undefined}>
               <rect
                 x={x}
                 y={y}

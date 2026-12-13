@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pyinstaller>=6"]
+dev = ["pytest>=8", "pyinstaller>=6", "Pillow>=10"]
 
 [project.scripts]
 forza-infotainment-cli = "forza_infotainment.app:main"

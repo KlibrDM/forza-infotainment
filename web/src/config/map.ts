@@ -10,18 +10,34 @@ export type ViewZoom = {
   initial: number;
 };
 
+/** How a tiled map was cut by `tools/make_map_tiles.py` (one level, at the image's own resolution). */
+export type MapTiles = {
+  /** Tile side in image pixels, without the bleed (`--tile-size`). */
+  size: number;
+  /** Pixels each tile file repeats from its neighbours on every side (`--bleed`); tiles are drawn overlapping. */
+  bleed: number;
+};
+
 export type MapConfig = {
   /** Change the id whenever you swap the image - calibrations are stored per map id. */
   id: string;
   name: string;
-  /** Served from /public. Any format the browser can show (jpg/png/webp/svg). */
-  imageUrl: string;
   /**
-   * Optional image per season, each with the same pixel size and layout as `imageUrl` (they share the map's id and
-   * calibration). When set, the map shows season buttons and can follow `SEASON_SCHEDULE`.
+   * Served from /public. A single image (any format the browser can show: jpg/png/webp/svg), or with `tiles` a tile
+   * URL template with `{x}` (column) and `{y}` (row), e.g. "/maps/tiles/autumn/{x}/{y}.webp".
    */
-  seasonImages?: Record<Season, string>;
-  /** Intrinsic pixel size of the image. Calibration points use these pixel coordinates. */
+  url: string;
+  /**
+   * Optional image (or tile template) per season, each with the same pixel size and layout as `url` (they share the
+   * map's id and calibration). When set, the map shows season buttons and can follow `SEASON_SCHEDULE`.
+   */
+  seasonUrls?: Record<Season, string>;
+  /**
+   * Set when the map is cut into tiles: only the tiles in view are loaded and drawn, instead of one huge image. Large
+   * maps need this on weaker devices.
+   */
+  tiles?: MapTiles;
+  /** Intrinsic pixel size of the (whole) image. Calibration points use these pixel coordinates. */
   width: number;
   height: number;
   /** Zoom limits per view mode (north-up and car-centric). Calibration uses the north-up limits. */
@@ -30,8 +46,9 @@ export type MapConfig = {
 
 /**
  * HOW TO USE YOUR OWN MAP
- * 1. Put the image in `web/public/maps/` (e.g. fh6-map.webp).
- * 2. Update `imageUrl`, `width`, `height` and give it a new `id`.
+ * 1. Put the image in `web/public/maps/` (e.g. fh6-map.webp), or for a large map (4096 px or more) cut it into
+ *    tiles with `tools/make_map_tiles.py` and set `tiles`.
+ * 2. Update `url`, `width`, `height` and give it a new `id`.
  * 3. Open the app, tap the calibrate button on the map and add 3+ reference points.
  * 4. Use "Export" in the calibration panel and paste the JSON into
  *    DEFAULT_CALIBRATION below so every device gets it out of the box.
@@ -43,7 +60,7 @@ export type MapConfig = {
 export const PLACEHOLDER_MAP_CONFIG: MapConfig = {
   id: "placeholder-v1",
   name: "Placeholder map",
-  imageUrl: "/maps/placeholder.svg",
+  url: "/maps/placeholder.svg",
   width: 4096,
   height: 4096,
   zoom: {
@@ -66,20 +83,22 @@ export const PLACEHOLDER_CALIBRATION: CalibrationData = {
 };
 
 /**
- * Active map: one 8192 x 8192 WebP per season, shipped in web/public/maps, all with the same layout.
+ * Active map: one 8192 x 8192 image per season, all with the same layout, cut into 512 px WebP tiles
+ * (web/public/maps/tiles/<season>, made with tools/make_map_tiles.py).
  * The id is still "autumn-v1" (the first image) so shipped and saved calibrations keep working for every season.
  * Set this to PLACEHOLDER_MAP_CONFIG to use the generated placeholder instead.
  */
 export const MAP_CONFIG: MapConfig = {
   id: "autumn-v1",
   name: "Season map",
-  imageUrl: "/maps/autumn.webp",
-  seasonImages: {
-    spring: "/maps/spring.webp",
-    summer: "/maps/summer.webp",
-    autumn: "/maps/autumn.webp",
-    winter: "/maps/winter.webp",
+  url: "/maps/tiles/autumn/{x}/{y}.webp",
+  seasonUrls: {
+    spring: "/maps/tiles/spring/{x}/{y}.webp",
+    summer: "/maps/tiles/summer/{x}/{y}.webp",
+    autumn: "/maps/tiles/autumn/{x}/{y}.webp",
+    winter: "/maps/tiles/winter/{x}/{y}.webp",
   },
+  tiles: { size: 512, bleed: 2 },
   width: 8192,
   height: 8192,
   zoom: {

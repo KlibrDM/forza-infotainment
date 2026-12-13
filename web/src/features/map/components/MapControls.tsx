@@ -27,7 +27,7 @@ function ControlButton({
           aria-pressed={active}
           onClick={onClick}
           className={cn(
-            "flex size-11 items-center justify-center rounded-xl bg-background/90 text-foreground shadow-lg backdrop-blur transition active:scale-95",
+            "flex size-11 items-center justify-center rounded-xl bg-background text-foreground shadow-lg transition active:scale-95",
             "hover:bg-background [&_svg]:size-5",
             active && "text-primary",
           )}

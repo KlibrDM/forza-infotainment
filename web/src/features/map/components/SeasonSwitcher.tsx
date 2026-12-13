@@ -66,7 +66,7 @@ export function SeasonSwitcher({ season }: { season: MapSeason }) {
     <div
       role="group"
       aria-label="Map season"
-      className="absolute left-3 top-3 z-[1000] flex gap-0.5 rounded-xl bg-background/90 p-0.5 shadow-lg backdrop-blur"
+      className="absolute left-3 top-3 z-[1000] flex gap-0.5 rounded-xl bg-background p-0.5 shadow-lg"
     >
       <SeasonButton label="Auto season" tooltip={autoTooltip} selected={auto} onClick={() => setSetting("mapSeason", "auto")}>
         <span className="text-xs font-semibold uppercase tracking-wide">Auto</span>

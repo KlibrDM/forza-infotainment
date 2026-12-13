@@ -222,6 +222,23 @@ perspective like a GPS. Car view always follows the car and disables dragging; u
 choice is remembered, and calibration always uses the north-up view. Implemented in
 `features/map/components/CarCentricFrame.tsx` (CSS transforms; tilt/anchor constants at the top of the file).
 
+**Map tiles:** each season map (8192 × 8192 px) is cut into 512 px WebP tiles in `public/maps/tiles/<season>/{x}/{y}.webp`
+(column, row), so the screen only loads and draws the tiles in view instead of one huge image, which weaker devices
+struggle with, especially in the tilted car view. `features/map/components/TileMapLayer.tsx` shows them:
+- **One level, full resolution:** `minNativeZoom` and `maxNativeZoom` are 0, so every zoom scales the same tiles, just
+  as the browser scaled the single image. Zooming never swaps tile sets.
+- **No seams:** every tile file repeats 2 px of its neighbours on each side (`MAP_CONFIG.tiles.bleed`), and
+  `features/map/lib/seamlessTileLayer.ts` draws the tiles that much larger, overlapping. Without it, thin gaps show at
+  fractional zoom levels and under the car view's 3D transform. It also turns off leaflet.css's `plus-lighter` tile
+  blending, which would brighten the overlaps.
+- **Preloading:** in north-up view one extra ring of tiles loads around the view, so following the car or dragging
+  rarely shows tiles still loading. The car view's map box is already much larger than the screen, so it loads none.
+  Tiles load during drags too (`updateWhenIdle: false`, Leaflet waits for the drag to end on mobile by default).
+- **Season switch:** the new season's layer goes on top and the old one stays underneath until the new one has loaded
+  the view, so the map never flashes empty.
+- **Missing tiles:** if no tile in view loads, the map shows a "Map tiles not found" notice.
+- Tiles appear without Leaflet's fade-in (`fadeAnimation={false}`), as the single image did.
+
 **Seasons** (top-left buttons on the map): **Auto** (the default) or a pinned **spring / summer / autumn / winter**
 map. Auto follows the game's weekly rotation: a new season every Thursday at 14:30 UTC, in the order spring → summer →
 autumn → winter → spring. The rotation is `SEASON_SCHEDULE` in `config/map.ts`, anchored on a known change (autumn
@@ -230,7 +247,7 @@ changes, leap days and daylight saving need no special handling (tests in `seaso
 showing is tinted; the button's tooltip says when the next change happens (local time).
 `features/map/hooks/useMapSeason.ts` re-checks at least once a minute and wakes exactly at the change, so a device
 that slept or had its clock changed catches up. All season images share the map's `id` and calibration; the choice
-(`settingsStore.mapSeason`) is remembered per device. Maps without `seasonImages` (the placeholder) hide the buttons.
+(`settingsStore.mapSeason`) is remembered per device. Maps without `seasonUrls` (the placeholder) hide the buttons.
 
 ## Project structure
 
@@ -293,11 +310,14 @@ per file in `hooks/queries/`, keys from `queryKeys`.
 
 ## Adding your map
 
-1. Put the image in `web/public/maps/` (jpg/png/webp).
-2. In `config/map.ts` set `imageUrl`, `width`, `height` (the image's pixel size), a new `id`, and optionally
+1. Put the image in `web/public/maps/` (jpg/png/webp). For a large map (4096 px or more), cut it into tiles instead:
+   `python tools/make_map_tiles.py web/public/maps/tiles path/to/map.png` (needs Pillow from `requirements-dev.txt`;
+   use the full-quality original, not an already compressed WebP). Then set `url` to the tile template
+   (`/maps/tiles/map/{x}/{y}.webp`) and `tiles` to the `--tile-size` and `--bleed` used (defaults 512 and 2).
+2. In `config/map.ts` set `url`, `width`, `height` (the image's pixel size), a new `id`, and optionally
    `zoom`: `min`, `max` and `initial` zoom for each view (`north` and `car`; 0 = 1:1 pixels, each +1 doubles the
    size). The map jumps to a view's `initial` zoom when the app starts and whenever you switch to that view.
-   For a map with one image per season, also set `seasonImages` (`spring`, `summer`, `autumn`, `winter`); they must
+   For a map with one image per season, also set `seasonUrls` (`spring`, `summer`, `autumn`, `winter`); they must
    all have the same pixel size and layout, since they share the map's `id` and calibration.
 3. Open the app, tap the **crosshair** button on the map (or Settings → Map → Calibrate):
    - drive to a recognisable spot → **Capture car position** → tap the same spot on the map
@@ -308,8 +328,9 @@ per file in `hooks/queries/`, keys from `queryKeys`.
    starts calibrated. Calibrations are stored per map `id` in localStorage; **Import** loads an exported file.
 
 The math (`lib/map/calibration.ts`) is a least-squares **similarity** (2+ points) or **affine** (3+ points)
-transform from Forza world X/Z (metres) to image pixels. For very large maps (> ~16k px), switch `ImageOverlay` in
-`LiveMap.tsx` to a `TileLayer` with pre-cut tiles.
+transform from Forza world X/Z (metres) to image pixels. Tiled maps use the same pixel coordinates as the whole image.
+For very large maps (> ~16k px), tiles at lower resolutions for zoomed-out views would also be needed (the tool and
+`TileMapLayer` only make and use one full-resolution level).
 
 ## Radio
 

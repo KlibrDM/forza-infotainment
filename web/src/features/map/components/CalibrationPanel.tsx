@@ -187,7 +187,7 @@ export function CalibrationPanel({ projection }: { projection: MapProjection }) 
   };
 
   return (
-    <aside className="absolute inset-y-2 right-2 z-[1000] flex w-[min(360px,calc(100%-1rem))] flex-col overflow-hidden rounded-2xl border bg-background/95 shadow-2xl backdrop-blur animate-in fade-in-0 slide-in-from-right-4">
+    <aside className="absolute inset-y-2 right-2 z-[1000] flex w-[min(360px,calc(100%-1rem))] flex-col overflow-hidden rounded-2xl border bg-background shadow-2xl animate-in fade-in-0 slide-in-from-right-4">
       <header className="flex items-center gap-2 border-b px-4 py-3">
         <Crosshair className="size-5 text-primary" />
         <div className="flex-1">

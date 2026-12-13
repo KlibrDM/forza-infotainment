@@ -256,6 +256,7 @@ tools/
   simulate_forza.py       Fake telemetry sender (drives a loop on the map; --drag for drag runs, --car N for a car ordinal)
   update_car_list.py      Refreshes the bundled car list from the gist
   make_placeholder_map.py Generates web/public/maps/placeholder.svg
+  make_map_tiles.py       Cuts map images into the WebP tiles the web app loads (needs Pillow)
 scripts/build_exe.ps1     Standalone Windows build (PyInstaller)
 .github/workflows/ci.yml  Tests, lint and build on every push / PR
 ```
