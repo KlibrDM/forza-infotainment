@@ -1,4 +1,4 @@
-import type { RadioCountry, RadioStation } from "@/types/radio";
+import type { RadioCountry, RadioStation, RadioStationsPage } from "@/types/radio";
 
 /** Raw `/json/countries` item (only the fields we use). */
 export type RadioBrowserCountry = {
@@ -96,6 +96,18 @@ export function toTopStations(raw: RadioBrowserStation[], limit: number): RadioS
   return stations.sort((a, b) => (b.votes ?? 0) - (a.votes ?? 0)).slice(0, limit);
 }
 
+/**
+ * One `/json/stations/search` response (asked for `pageSize` items from `offset`) → a page. A short response (fewer
+ * raw items than asked for, before invalid ones are dropped) is the last page, even if the country's station count
+ * promised more.
+ */
+export function toStationsPage(raw: RadioBrowserStation[], offset: number, pageSize: number): RadioStationsPage {
+  return {
+    stations: toTopStations(raw, pageSize),
+    nextOffset: raw.length < pageSize ? null : offset + raw.length,
+  };
+}
+
 const fold = (s: string) =>
   s
     .normalize("NFD")
@@ -109,3 +121,10 @@ export function filterCountries(countries: RadioCountry[], query: string): Radio
   if (!q) return countries;
   return countries.filter((c) => fold(c.name).includes(q) || c.code.toLowerCase() === q);
 }
+
+/**
+ * Number of pages for a country's station count (at least 1). The count comes from the country list and can be a
+ * little off, so the list also ends at the first short page (`toStationsPage`).
+ */
+export const stationPageCount = (stationCount: number, pageSize: number) =>
+  Math.max(1, Math.ceil(stationCount / pageSize));

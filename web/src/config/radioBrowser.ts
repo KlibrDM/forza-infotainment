@@ -14,8 +14,8 @@ export const RADIO_BROWSER_FALLBACK_SERVERS = [
   "https://de2.api.radio-browser.info",
 ];
 
-/** How many stations to show per country (ordered by votes). */
-export const RADIO_TOP_STATIONS_LIMIT = 20;
+/** Stations per page of a country's list (ordered by votes). */
+export const RADIO_STATIONS_PAGE_SIZE = 30;
 
 /** Per-request timeout before trying the next mirror. */
 export const RADIO_BROWSER_TIMEOUT_MS = 8_000;

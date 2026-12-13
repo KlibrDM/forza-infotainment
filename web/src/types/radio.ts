@@ -23,6 +23,12 @@ export type RadioStation = {
   colors: [string, string];
 };
 
+/** One page of a country's stations; `nextOffset` is null on the last page. */
+export type RadioStationsPage = {
+  stations: RadioStation[];
+  nextOffset: number | null;
+};
+
 /** A country in the radio-browser directory. */
 export type RadioCountry = {
   /** ISO 3166-1 alpha-2 code, upper case. */

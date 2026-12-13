@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   filterCountries,
   stationColors,
+  stationPageCount,
   toRadioCountries,
   toRadioStation,
   toServerUrls,
+  toStationsPage,
   toTopStations,
 } from "@/lib/radio/radioBrowser";
 
@@ -101,6 +103,29 @@ describe("toTopStations", () => {
       2,
     );
     expect(top.map((s) => s.id)).toEqual(["b", "d"]);
+  });
+});
+
+describe("toStationsPage", () => {
+  const raw = (ids: string[]) => ids.map((id) => ({ stationuuid: id, url: `https://${id}` }));
+
+  it("points at the next page after a full response", () => {
+    const page = toStationsPage([...raw(["a", "b"]), { stationuuid: "bad", url: "" }], 30, 3);
+    expect(page.stations.map((s) => s.id)).toEqual(["a", "b"]);
+    expect(page.nextOffset).toBe(33);
+  });
+
+  it("ends after a short or empty response", () => {
+    expect(toStationsPage(raw(["a"]), 0, 3).nextOffset).toBeNull();
+    expect(toStationsPage([], 60, 3)).toEqual({ stations: [], nextOffset: null });
+  });
+});
+
+describe("stationPageCount", () => {
+  it("rounds up and never goes below one page", () => {
+    expect(stationPageCount(61, 30)).toBe(3);
+    expect(stationPageCount(60, 30)).toBe(2);
+    expect(stationPageCount(0, 30)).toBe(1);
   });
 });
 
