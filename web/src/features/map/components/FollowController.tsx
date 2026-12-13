@@ -8,7 +8,9 @@ import { useTelemetryStore } from "@/stores/telemetryStore";
 
 /**
  * Keeps the car centred while "follow" is on; manual panning turns it off.
- * `locked` (car-centric view) always follows and disables dragging, since the map is rotated.
+ * `locked` (car-centric view) always follows and disables dragging, since the map is rotated. It also disables pinch,
+ * scroll wheel and double-tap zoom, which zoom around the finger or cursor and so move the car off centre; the zoom
+ * buttons (around the centre) still work.
  */
 export function FollowController({
   projection,
@@ -30,10 +32,13 @@ export function FollowController({
   });
 
   useEffect(() => {
-    if (locked) map.dragging.disable();
-    else map.dragging.enable();
+    const handlers = [map.dragging, map.touchZoom, map.scrollWheelZoom, map.doubleClickZoom];
+    for (const handler of handlers) {
+      if (locked) handler.disable();
+      else handler.enable();
+    }
     return () => {
-      map.dragging.enable();
+      for (const handler of handlers) handler.enable();
     };
   }, [locked, map]);
 

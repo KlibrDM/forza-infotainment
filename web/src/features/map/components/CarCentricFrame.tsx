@@ -27,8 +27,9 @@ type Props = {
 /**
  * Wraps the Leaflet map. When active, the (oversized) map is rotated around the car so the car always
  * points up, then tilted in perspective. Leaflet keeps the car at the centre of its container (FollowController),
- * and this wrapper places that centre at `CAR_ANCHOR_Y` of the viewport. The car marker is already rotated
- * by its heading, so the counter-rotation leaves it facing up without extra work.
+ * and this wrapper places that centre at `CAR_ANCHOR_Y` of the viewport. The rotation is also published as
+ * `--map-heading` (with `data-car-view`), which the car marker's CSS uses to turn by exactly the same angle in the same
+ * style update, so the marker always faces up, even when the screen lags (see `.car-marker` in index.css).
  */
 export function CarCentricFrame({ active, projection, children }: Props) {
   const rotorRef = useRef<HTMLDivElement>(null);
@@ -52,11 +53,13 @@ export function CarCentricFrame({ active, projection, children }: Props) {
     if (!rotor) return;
     if (!active) {
       rotor.style.transform = "";
+      rotor.style.removeProperty("--map-heading");
       return;
     }
     const heading = yaw === undefined ? angleRef.current : projection.heading(yaw);
     angleRef.current = unwrapAngle(angleRef.current, heading);
     rotor.style.transform = `rotateX(${TILT_DEG}deg) rotate(${-angleRef.current}deg)`;
+    rotor.style.setProperty("--map-heading", `${angleRef.current}deg`);
   }, [active, yaw, projection]);
 
   const box = Math.round(BOX_PER_HEIGHT * height);
@@ -69,6 +72,7 @@ export function CarCentricFrame({ active, projection, children }: Props) {
     >
       <div
         ref={rotorRef}
+        data-car-view={active ? "" : undefined}
         className="absolute"
         style={
           active

@@ -18,13 +18,17 @@ export function SpeedCluster() {
   return (
     <div className="flex flex-col items-center pt-2 short:px-3">
       {/* Tighter on short screens (phones), where the panel is narrow too, so three digits fit beside the padding. */}
-      <div className="flex items-end gap-4 short:gap-1">
-        {/* Same width as the unit label, so the speed stays centred. The gear is shown in the gear rail. */}
-        <span aria-hidden className="w-12 short:w-10" />
+      <div className="flex w-full items-end justify-center gap-4 short:gap-1">
+        {/* Same width as the unit label, so the speed stays centred. The gear is shown in the gear rail. Both sides
+            shrink evenly (basis, not a fixed width) when the panel is narrow, so the row never overflows it; the row fills
+            the panel and centres them, so a wide panel looks exactly as with fixed widths. */}
+        <span aria-hidden className="min-w-0 basis-12 short:basis-10" />
         <span className="min-w-[3ch] text-center text-8xl leading-none short:text-7xl font-light tracking-tight tabular-nums">
           {speed ?? "--"}
         </span>
-        <span className="w-12 pb-2 text-sm short:w-10 font-medium text-muted-foreground">{speedLabel(unit)}</span>
+        <span className="min-w-0 basis-12 pb-2 text-sm whitespace-nowrap short:basis-10 font-medium text-muted-foreground">
+          {speedLabel(unit)}
+        </span>
       </div>
 
       <div className="mt-4 w-full">

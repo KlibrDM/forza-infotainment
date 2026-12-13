@@ -62,8 +62,13 @@ export function Dock() {
 
   return (
     <footer className="flex h-18 shrink-0 items-center justify-between gap-4 px-3">
-      {/* From lg up: as wide as the volume control minus the gear rail, so the buttons are centred on the screen. */}
-      <div aria-hidden className="hidden w-[calc(var(--dock-volume-w)-var(--rail-w))] shrink-0 lg:block" />
+      {/* Balances the volume control so the buttons sit in the middle. From lg: as wide as the volume control, so they
+          are centred on the dock (beside the gear rail). From 2xl: minus the gear rail, so they are centred on the
+          whole screen. */}
+      <div
+        aria-hidden
+        className="hidden shrink-0 lg:block lg:w-(--dock-volume-w) 2xl:w-[calc(var(--dock-volume-w)-var(--rail-w))]"
+      />
       <nav aria-label="Menu" className="flex min-w-0 lg:flex-1 items-center justify-center gap-1 overflow-x-auto">
         {DOCK_ITEMS.map((item) => (
           <DockButton
