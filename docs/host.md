@@ -198,9 +198,10 @@ The host keeps a small SQLite database at `%APPDATA%\ForzaInfotainment\data.db` 
   small is rejected and the current list is kept. Cars are never deleted.
 - **Convertible roof, track mode and drift mode.** `forza_infotainment/data/fh6_car_features.json` lists the cars whose
   **Toggle Convertible** key does something, as `{"ordinal": "convertible" | "track" | "drift"}`. It is maintained by
-  hand in this repository (only a few example cars so far). On startup the host copies it into the `car_features` table
-  (schema v3; v4 drops the database constraint on the type, which `storage/car_features.py` validates) whenever the file changed since the last import, replacing what was there; an unchanged file is not
-  imported again, and an invalid one is logged and ignored (the last good list is kept).
+  hand in this repository. On startup the host copies it into the `car_features` table (schema v3; v4 drops the database
+  constraint on the type, which `storage/car_features.py` validates) whenever the file changed since the last import,
+  replacing what was there; an unchanged file is not imported again, and an invalid one is logged and ignored
+  (the last good list is kept).
 - **Your records.** While it is open, the web app's **Dragy** screen times 0-60 mph, 0-100 mph, the quarter mile and the top speed,
   decides what is a record for the car at its current rating (PI), and saves it with
   `PUT /api/cars/{ordinal}/stats/{rating}`. The host stores exactly what it receives and records nothing from telemetry
