@@ -1,4 +1,4 @@
-import { Activity, ChartBarIncreasing, Radio, Settings, Timer, type LucideIcon } from "lucide-react";
+import { Activity, ChartBarIncreasing, ChartLine, Radio, Settings, Timer, type LucideIcon } from "lucide-react";
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 
 import type { ScreenCoverage, ScreenId } from "@/features/screens/screenIds";
@@ -20,6 +20,13 @@ export const SCREENS: Record<ScreenId, ScreenDefinition> = {
     coverage: "map",
     splittable: true,
     component: lazy(() => import("@/features/stats/StatsScreen").then((m) => ({ default: m.StatsScreen }))),
+  },
+  "live-chart": {
+    title: "Live chart",
+    icon: ChartLine,
+    coverage: "map",
+    splittable: true,
+    component: lazy(() => import("@/features/liveChart/LiveChartScreen").then((m) => ({ default: m.LiveChartScreen }))),
   },
   dragy: {
     title: "Dragy",

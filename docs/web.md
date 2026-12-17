@@ -6,7 +6,7 @@ host's API and WebSocket messages, see [host.md](host.md). To set up a dev envir
 [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 **Stack:** React 19 · Vite · TypeScript · Tailwind CSS v4 · shadcn/ui (Radix) · Zustand · TanStack Query · dayjs ·
-Leaflet (react-leaflet) · sonner · lucide-react · vitest.
+Leaflet (react-leaflet) · uPlot (Live chart) · sonner · lucide-react · vitest.
 
 File paths below are relative to `web/src/` (for example `features/dragy/` is `web/src/features/dragy/`), except those
 that start with `web/`.
@@ -157,7 +157,35 @@ the gaps), and always between 300 and 440 px (`--details-w` in `components/layou
 view on smaller screens the vehicle panel, map and screen are three equal columns, while big screens keep the map
 wider. Below 1024 px there is no split view and the panel keeps 300 px, since its content gets cramped below that.
 
-**Dragy** (dock, timer icon, after Live stats) is a performance timer like a Dragy GPS box, and supports split view:
+**Live chart** (dock, chart-line icon, after Live stats) draws the last 10, 20 or 30 seconds (**Time frame**,
+default 10 s) of the selected values on one chart and supports split view. Cards on top show the live values of **Power**, **Torque**, **Boost**, **Speed**,
+**RPM**, **Throttle**, **Brake** and **Gear**; tapping one tracks it on the chart (Power and Torque by default). Power
+and speed follow the speed unit setting. Implementation (`features/liveChart/`):
+
+- **uPlot** (canvas, ~25 kB gzipped, only in this screen's lazy chunk) was chosen because it redraws thousands of
+  points at 60 fps on weak devices. The chart has no cursor, legend or points: the cards carry the values.
+- `LiveChart` subscribes to `telemetryStore` outside React and calls `uPlot.setData` per sample, so React never
+  re-renders per sample. Every metric is sampled (selected or not), so a newly selected one already has its history.
+  Samples are taken only while `isRaceOn`, so a pause freezes the chart instead of drawing zeros, and a pause longer
+  than 0.5 s breaks the lines. The last 30 s are kept whatever the time frame (`HISTORY_S` in `lib/sampleWindow.ts`), so
+  a longer time frame shows the past right away; uPlot draws only the samples in view. The history lives only while
+  the screen is open.
+- **Updates per second** (60 / 30 / 20) limits samples and redraws for slower devices. `SampleGate` (`lib/sampling.ts`)
+  lets samples through on a fixed schedule that tolerates packet jitter, so 60 really keeps every 60 Hz packet.
+- Each value has its own y axis (alternating left and right) and `scale`. Its labels are in the line's hue, and a cap
+  above it (a uPlot `draw` hook) shows its unit, in the same hue, over a short horizontal bar in the line's color. A
+  colored vertical axis edge was dropped, since it read like a line in the chart. Text uses `text` from
+  `lib/metrics.ts`: the line color on the dark theme, a darker shade of it on the light theme (the light line colors
+  are too pale for small text); every text color is at least 4.5:1 against the chart. `axisRange`
+  (`lib/axisRange.ts`) picks readable ranges that always split into 4 steps, so one set of grid lines fits every axis,
+  and change only when the data crosses a step. Each metric has a minimum range (`floor` / `minTop` in
+  `lib/metrics.ts`); the gear uses whole steps and is drawn as steps (reverse = -1, neutral = 0).
+- Colors are fixed per metric (never by selection order): the validated 8-color categorical palette, with a step
+  for dark and light themes.
+- The selection, time frame and rate are remembered (`liveChartStore`, `fi.live-chart` v2 in localStorage; v2 added
+  the time frame).
+
+**Dragy** (dock, timer icon, after Live chart) is a performance timer like a Dragy GPS box, and supports split view:
 
 - **Only tracks while the screen is open** (full or split view), and the screen says so. Nothing is timed or saved
   while it is closed; closing it discards the current run and any save still counting down, and reopening it waits
@@ -278,6 +306,7 @@ web/src/
     gearboxStore       drive mode, auto gearbox on/off (persisted)
     keybindsStore      keys for shift up / down and convertible (persisted)
     mapCalibrationStore  per-map calibration points (persisted)
+    liveChartStore     Live chart values, time frame and update rate (persisted)
   lib/
     telemetry/         framework-agnostic WebSocket client (reconnect, ping)
     map/calibration.ts world→image transform math (+ tests)
@@ -295,6 +324,7 @@ web/src/
     gearbox/           AutoGearbox (headless), drive mode selector, AUTO toggle, drag gear selector,
                        shift rules and gear-change sequencing (+ tests)
     stats/             Live stats screen (grouped telemetry statistics)
+    liveChart/         Live chart screen: uPlot chart, metric cards, sampling, axis ranges (+ tests)
     dragy/             Dragy timer: DragyTracker (headless), screen, run timing and record rules (+ tests)
     carStats/          Car stats screen: current car's records, filterable / sortable / paged records table
     map/               Leaflet map, car marker, trail, follow, calibration UI
