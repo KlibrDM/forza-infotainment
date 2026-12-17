@@ -19,7 +19,7 @@ You're still welcome to build features yourself; the rest of this guide is for t
 | Part | Path | Stack | Reference |
 | --- | --- | --- | --- |
 | Host app | `forza_infotainment/` | Python 3.10+, asyncio, aiohttp, PySide6 (Qt) | [docs/host.md](docs/host.md) |
-| Infotainment screen | `web/` | React 19, Vite, TypeScript, Tailwind v4, shadcn/ui, Zustand, TanStack Query, Leaflet | [docs/web.md](docs/web.md) |
+| Infotainment screen | `web/` | React 19, Vite, TypeScript, Tailwind v4, shadcn/ui, Zustand, TanStack Query, Leaflet, uPlot | [docs/web.md](docs/web.md) |
 
 [docs/architecture.md](docs/architecture.md) explains how they fit together. The detailed coding conventions (threading
 rules, folder structure, store and API patterns) are in [CLAUDE.md](CLAUDE.md); they apply to everyone, not just AI

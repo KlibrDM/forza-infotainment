@@ -10,7 +10,7 @@ Two parts, one repo:
 | Part | Path | Stack |
 | --- | --- | --- |
 | Host app | `forza_infotainment/` | Python 3.10+, asyncio, aiohttp, PySide6 (Qt desktop UI) |
-| Infotainment screen | `web/` | React 19, Vite, TypeScript, Tailwind v4, shadcn/ui (Radix), Zustand, TanStack Query, dayjs, Leaflet |
+| Infotainment screen | `web/` | React 19, Vite, TypeScript, Tailwind v4, shadcn/ui (Radix), Zustand, TanStack Query, dayjs, Leaflet, uPlot |
 
 ```
 Forza ──UDP──▶ TelemetryListener ──▶ TelemetryHub ──WebSocket /ws──▶ React app ──▶ telemetryStore (Zustand)
@@ -131,7 +131,7 @@ src/features/<x>/ feature code: components/, hooks/, lib/ local to the feature
 - **Screens** are registered in `features/screens/registry.ts` (lazy-loaded) with an id from `screenIds.ts` and a
   `coverage`: `"map"` (over the map) or `"map-and-details"` (Settings). The gear rail and dock always stay visible.
   Dock entries are data in `features/menu/menuItems.ts` (`type: "screen"` or `type: "action"`).
-- **Persisted stores** (`settings`, `radio`, `map-calibration`, `gearbox`, `keybinds`, `ui`) use `persist` with a `name` (`fi.*`), a `version`,
+- **Persisted stores** (`settings`, `radio`, `map-calibration`, `gearbox`, `keybinds`, `ui`, `live-chart`) use `persist` with a `name` (`fi.*`), a `version`,
   and `partialize`. Never persist functions or play state. Bump `version` (and migrate) when the shape changes.
 - **UI components:** add primitives with `npx shadcn@latest add <name>`, which generates into `src/components/ui`.
   Class merging uses the `cn` package (`@/lib/utils`), not clsx/tailwind-merge. Use theme tokens
