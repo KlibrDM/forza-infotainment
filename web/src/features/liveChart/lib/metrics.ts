@@ -1,3 +1,4 @@
+import { nonNegative } from "@/lib/format";
 import type { SpeedUnit } from "@/stores/settingsStore";
 import type { TelemetryPacket } from "@/types/telemetry";
 
@@ -43,7 +44,8 @@ export const METRICS: Record<MetricId, MetricDefinition> = {
     unit: (u) => (imperial(u) ? "hp" : "kW"),
     color: { light: "#257de0", dark: "#338ced" },
     text: { light: "#1d64b8", dark: "#338ced" },
-    read: (p, u) => finite(imperial(u) ? p.derived.powerHp : p.derived.powerKw),
+    // Engine braking (negative power, torque) and vacuum (negative boost) show as 0, as in the game: see `nonNegative`.
+    read: (p, u) => finite(nonNegative(imperial(u) ? p.derived.powerHp : p.derived.powerKw)),
     format: int,
     floor: 0,
     minTop: 100,
@@ -53,7 +55,7 @@ export const METRICS: Record<MetricId, MetricDefinition> = {
     unit: () => "Nm",
     color: { light: "#f47230", dark: "#e76624" },
     text: { light: "#c2410c", dark: "#e76624" },
-    read: (p) => finite(p.derived.torqueNm),
+    read: (p) => finite(nonNegative(p.derived.torqueNm)),
     format: int,
     floor: 0,
     minTop: 100,
@@ -63,8 +65,7 @@ export const METRICS: Record<MetricId, MetricDefinition> = {
     unit: () => "psi",
     color: { light: "#00b894", dark: "#00a888" },
     text: { light: "#047a62", dark: "#00a888" },
-    // Vacuum (negative boost) is kept: it shows the throttle lifting.
-    read: (p) => finite(p.derived.boostPsi),
+    read: (p) => finite(nonNegative(p.derived.boostPsi)),
     format: (v) => v.toFixed(1),
     floor: 0,
     minTop: 4,

@@ -1,3 +1,5 @@
+import { Info } from "lucide-react";
+
 import { StatCard } from "@/features/carStats/components/StatCard";
 import { PiBadge } from "@/features/dragy/components/PiBadge";
 import { formatSeconds, formatSpeedMps, targetHint, targetLabel } from "@/features/dragy/lib/format";
@@ -9,7 +11,7 @@ import type { DrivenCar } from "@/stores/telemetryStore";
 
 /**
  * The records of the car being driven (the last one seen, kept while paused) at its current rating (PI): its name
- * and class badge, then one card per record.
+ * and class badge, a note that only the Dragy screen sets records, then one card per record.
  */
 export function CurrentCarRecords({ car, unit }: { car: DrivenCar | null; unit: SpeedUnit }) {
   const ordinal = car?.ordinal ?? 0;
@@ -27,6 +29,10 @@ export function CurrentCarRecords({ car, unit }: { car: DrivenCar | null; unit: 
         </p>
         <p className="hidden shrink-0 text-sm text-muted-foreground @xl:block">Current car</p>
       </div>
+      <p className="flex items-start gap-2 px-1 text-xs text-muted-foreground">
+        <Info className="mt-px size-3.5 shrink-0" />
+        Records are only set while the Dragy screen is open.
+      </p>
 
       <div className="grid grid-cols-2 gap-3 @2xl:grid-cols-3 @5xl:grid-cols-5">
         <StatCard

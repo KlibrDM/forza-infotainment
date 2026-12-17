@@ -2,18 +2,18 @@ import { frontWheelAngle } from "@/features/vehicle/lib/steering";
 import { useTelemetryStore } from "@/stores/telemetryStore";
 import type { Wheel } from "@/types/telemetry";
 
-const WHEEL_W = 22;
-const WHEEL_H = 42;
+const WHEEL_W = 18;
+const WHEEL_H = 36;
 
 const LAYOUT: { wheel: Wheel; x: number; y: number; front: boolean }[] = [
-  { wheel: "FrontLeft", x: 24, y: 36, front: true },
-  { wheel: "FrontRight", x: 114, y: 36, front: true },
-  { wheel: "RearLeft", x: 24, y: 128, front: false },
-  { wheel: "RearRight", x: 114, y: 128, front: false },
+  { wheel: "FrontLeft", x: 28, y: 39, front: true },
+  { wheel: "FrontRight", x: 114, y: 39, front: true },
+  { wheel: "RearLeft", x: 28, y: 131, front: false },
+  { wheel: "RearRight", x: 114, y: 131, front: false },
 ];
 
 /**
- * Top-down car illustration. The front wheels turn with the steering input.
+ * Top-down car illustration. The front wheels turn with the steering input, less the faster the car goes.
  * Tyre temperatures and other per-wheel data live in the Live stats screen.
  *
  * Takes the height its flex parent leaves over and scales evenly to fit it (the SVG's default `meet` keeps the
@@ -24,7 +24,7 @@ const LAYOUT: { wheel: Wheel; x: number; y: number; front: boolean }[] = [
  */
 export function CarDiagram() {
   const hasPacket = useTelemetryStore((s) => s.packet !== null);
-  const angle = useTelemetryStore((s) => frontWheelAngle(s.packet?.derived.steer));
+  const angle = useTelemetryStore((s) => frontWheelAngle(s.packet?.derived.steer, s.packet?.derived.speedKmh));
 
   return (
     <div className="min-h-0 flex-1 [container-type:size]">
@@ -36,8 +36,8 @@ export function CarDiagram() {
       >
         {/* body */}
         <rect x="42" y="14" width="76" height="172" rx="30" className="fill-muted stroke-border" strokeWidth="2" />
-        <rect x="52" y="54" width="56" height="34" rx="8" className="fill-background/60" />
-        <rect x="52" y="124" width="56" height="26" rx="8" className="fill-background/60" />
+        <rect x="52" y="54" width="56" height="34" rx="8" className="fill-foreground/10 dark:fill-background/60" />
+        <rect x="52" y="124" width="56" height="26" rx="8" className="fill-foreground/10 dark:fill-background/60" />
         {LAYOUT.map(({ wheel, x, y, front }) => {
           const cx = x + WHEEL_W / 2;
           const cy = y + WHEEL_H / 2;
@@ -52,7 +52,7 @@ export function CarDiagram() {
                 y={y}
                 width={WHEEL_W}
                 height={WHEEL_H}
-                rx="6"
+                rx="5"
                 className="fill-foreground/80"
                 opacity={hasPacket ? 1 : 0.35}
               />
