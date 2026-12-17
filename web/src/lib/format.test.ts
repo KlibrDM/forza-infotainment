@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDate, formatLapTime, mpsToKmh, speedFromKmh } from "@/lib/format";
+import { formatDate, formatLapTime, mpsToKmh, nonNegative, speedFromKmh } from "@/lib/format";
 
 describe("formatDate", () => {
   it("formats ISO timestamps as a calendar date", () => {
@@ -32,5 +32,15 @@ describe("formatLapTime", () => {
     expect(formatLapTime(undefined)).toBe("--:--.---");
     expect(formatLapTime(0)).toBe("--:--.---");
     expect(formatLapTime(Number.NaN)).toBe("--:--.---");
+  });
+});
+
+describe("nonNegative", () => {
+  it("clamps negative values to 0 and keeps missing data missing", () => {
+    expect(nonNegative(-12.5)).toBe(0);
+    expect(nonNegative(0)).toBe(0);
+    expect(nonNegative(310.4)).toBe(310.4);
+    expect(nonNegative(undefined)).toBeUndefined();
+    expect(nonNegative(Number.NaN)).toBeUndefined();
   });
 });

@@ -36,10 +36,10 @@ export function InfotainmentShell() {
           className="relative isolate flex min-h-0 flex-1 gap-2 p-2 pb-0 [container-type:inline-size]"
           style={{ "--details-w": "clamp(300px, min(31vw, (100cqw - 1rem) / 3), 440px)" } as React.CSSProperties}
         >
-          <section aria-label="Vehicle details" className="w-(--details-w) shrink-0 overflow-hidden">
+          <section aria-label="Vehicle details" className="w-(--details-w) shrink-0 overflow-hidden rounded-2xl shadow-lg">
             <VehiclePanel />
           </section>
-          <section aria-label="Map" className="relative min-w-0 flex-1 overflow-hidden rounded-2xl">
+          <section aria-label="Map" className="relative min-w-0 flex-1 overflow-hidden rounded-2xl shadow-lg">
             <MapPanel />
           </section>
           <ScreenHost />

@@ -91,7 +91,9 @@ shift, so the two don't fight.
 
 **Vehicle details panel:** clock and link status, speed / RPM (the gear is in the gear rail), the car's class and PI,
 and a top-down car whose front wheels turn with the steering input (`features/vehicle/lib/steering.ts`; Forza only
-reports the input, so the drawn lock of ±30° is a display choice, not the real wheel angle). The car fills the height
+reports the input, so the drawn lock is a display choice, not the real wheel angle). The lock shrinks smoothly with
+speed, like a real car where a small input at speed is a big change of direction: ±30° standing still, 18° at
+40 km/h, about 13° at 100 km/h and 10° at 200 km/h, never under 6°. The car fills the height
 left in the panel, minus 2rem above and below, without stretching, and is hidden when it would be under 120 px tall,
 e.g. on phones. On screens up to 480 px tall (phones; the `short:` variant in `index.css`) the class / PI row is
 hidden and the speed readout is smaller. The radio **mini player** (station, status, previous / play-pause / next; tap
@@ -143,10 +145,11 @@ and **Reset to defaults** restores E / Q / G. Remembered in `fi.keybinds`; valid
 **Dock volume:** the right end of the dock has the radio volume: **volume down** and **volume up** buttons (5% per
 press, `features/radio/lib/volume.ts`) and a slider you can drag. Changing the volume unmutes.
 
-**Live stats** (dock, pulse icon) shows the detailed telemetry grouped by category: **Inputs** (throttle, brake,
+**Live stats** (dock, layout-list icon) shows the detailed telemetry grouped by category: **Inputs** (throttle, brake,
 clutch, handbrake, steering), **Engine** (RPM, power, torque, boost, fuel), **Tyres** (temperature, slip ratio/angle,
 combined slip, suspension travel per wheel), **Motion** (speed, lateral/longitudinal/vertical g, pitch, roll,
-altitude, distance) and **Session** (position, lap, lap and race times). The **split view** button in its header puts
+altitude, distance) and **Session** (position, lap, lap and race times). Power, torque and boost never show below
+zero, as in the game's own telemetry screen (see the Live chart below). The **split view** button in its header puts
 the screen next to the map instead of over it: the map keeps half of its column and stays usable, and the vehicle
 panel stays visible. A screen opts in with `splittable: true` in `features/screens/registry.ts`. Split view needs a
 screen at least 1024 px wide (`lg`). Narrower screens hide the button and show the screen full over the map, also when
@@ -160,7 +163,10 @@ wider. Below 1024 px there is no split view and the panel keeps 300 px, since it
 **Live chart** (dock, chart-line icon, after Live stats) draws the last 10, 20 or 30 seconds (**Time frame**,
 default 10 s) of the selected values on one chart and supports split view. Cards on top show the live values of **Power**, **Torque**, **Boost**, **Speed**,
 **RPM**, **Throttle**, **Brake** and **Gear**; tapping one tracks it on the chart (Power and Torque by default). Power
-and speed follow the speed unit setting. Implementation (`features/liveChart/`):
+and speed follow the speed unit setting. Power, torque and boost are clamped at 0 (`nonNegative` in `lib/format.ts`,
+shared with Live stats): over UDP they go negative under engine braking (power, torque) and intake vacuum (boost),
+which the game's telemetry screen doesn't show, and which would stretch the axes below zero. Implementation
+(`features/liveChart/`):
 
 - **uPlot** (canvas, ~25 kB gzipped, only in this screen's lazy chunk) was chosen because it redraws thousands of
   points at 60 fps on weak devices. The chart has no cursor, legend or points: the cards carry the values.
@@ -222,11 +228,13 @@ tab; the screen reads a per-frame copy from `dragyStore` (not persisted). Right 
 records, so a record set from another screen is respected. Run logic and record rules are pure and tested
 (`features/dragy/lib/`).
 
-**Car stats** (dock, bar chart icon, after Dragy) shows the saved records, and supports split view:
+**Car stats** (dock, table-dictionary icon, after Dragy) shows the saved records, and supports split view:
 
 - At the top, the **current car** (the last car seen driving, kept while the game is paused: `telemetryStore.lastCar`)
   with one card per record at its current rating (PI): 0-60 mph, 0-100 mph, quarter mile, quarter mile speed, top
   speed. Records it has not set yet show "--".
+- Between the current car and its cards, a note (placed and styled like Dragy's) says records are only set while the Dragy screen is open,
+  since `DragyTracker` runs only then.
 - Below, **All records**: one row per car and rating, from `GET /api/stats/query`. The host filters, sorts and pages
   in SQL, so the screen only ever loads one page (10 rows).
   - **Class checkboxes** (D, C, B, A, S1, S2, R, X): none checked shows every class; checking some shows only those

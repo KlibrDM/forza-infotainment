@@ -171,7 +171,14 @@ describe("metrics", () => {
     expect(METRICS.power.read(packet, "mph")).toBe(268.2);
     expect(METRICS.speed.read(packet, "mph")).toBe(99.4);
     expect(METRICS.throttle.read(packet, "kmh")).toBe(50);
-    expect(METRICS.boost.read(packet, "kmh")).toBe(-3.2);
+  });
+
+  it("shows engine braking and vacuum as 0", () => {
+    expect(METRICS.boost.read(packet, "kmh")).toBe(0);
+    const braking = { ...packet, derived: { ...packet.derived, powerKw: -42, powerHp: -56, torqueNm: -120 } };
+    expect(METRICS.power.read(braking, "kmh")).toBe(0);
+    expect(METRICS.power.read(braking, "mph")).toBe(0);
+    expect(METRICS.torque.read(braking, "kmh")).toBe(0);
   });
 
   it("plots reverse and neutral below the first gear", () => {

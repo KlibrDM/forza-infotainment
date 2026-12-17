@@ -38,3 +38,11 @@ export const formatInt = (n: number | undefined) =>
   n === undefined || !Number.isFinite(n) ? "--" : Math.round(n).toLocaleString();
 
 export const clamp01 = (n: number | undefined) => Math.min(1, Math.max(0, n ?? 0));
+
+/**
+ * Engine output as the game's own telemetry screen shows it: never below zero. Over UDP, power and torque go negative
+ * under engine braking and boost under intake vacuum; shown, they look like errors and stretch the chart axes. Keeps
+ * undefined / non-finite as undefined ("no data").
+ */
+export const nonNegative = (n: number | undefined) =>
+  n === undefined || !Number.isFinite(n) ? undefined : Math.max(0, n);
