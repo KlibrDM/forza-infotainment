@@ -19,6 +19,8 @@ type Props = {
   projection: MapProjection;
   calibrating: boolean;
   carView: boolean;
+  /** Always follows the car and ignores pan and zoom gestures (see `MapView`). */
+  displayOnly?: boolean;
   onReady: (map: L.Map) => void;
   /** Called with the url when the image (or every tile in view) failed to load. */
   onImageError: (url: string) => void;
@@ -33,6 +35,7 @@ export function LiveMap({
   projection,
   calibrating,
   carView,
+  displayOnly = false,
   onReady,
   onImageError,
 }: Props) {
@@ -69,7 +72,7 @@ export function LiveMap({
       {showTrail && <TrailLayer projection={projection} />}
       {calibrating && <CalibrationLayer projection={projection} />}
       <CarMarker projection={projection} />
-      <FollowController projection={projection} enabled={!calibrating} locked={carView} />
+      <FollowController projection={projection} enabled={!calibrating} locked={carView || displayOnly} />
       <ViewZoomController zoom={zoom} />
     </MapContainer>
   );

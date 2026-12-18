@@ -1,19 +1,17 @@
 import type L from "leaflet";
 import { Crosshair, ImageOff } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { MAP_CONFIG } from "@/config/map";
 import { CalibrationPanel } from "@/features/map/components/CalibrationPanel";
-import { CarCentricFrame } from "@/features/map/components/CarCentricFrame";
-import { LiveMap } from "@/features/map/components/LiveMap";
 import { MapControls } from "@/features/map/components/MapControls";
+import { MapView } from "@/features/map/components/MapView";
 import { NoDataOverlay } from "@/features/map/components/NoDataOverlay";
 import { SeasonSwitcher } from "@/features/map/components/SeasonSwitcher";
 import { useMapProjection } from "@/features/map/hooks/useMapProjection";
 import { useMapSeason } from "@/features/map/hooks/useMapSeason";
 import { useGameFeed } from "@/features/telemetry/useGameFeed";
-import { useSettingsStore } from "@/stores/settingsStore";
 import { useUiStore } from "@/stores/uiStore";
 
 /** Right column: live map + controls + calibration tools. */
@@ -28,31 +26,16 @@ export function MapPanel() {
   const imageMissing = missingImageUrl === season.url;
   const calibrating = mapMode === "calibrate";
   const feed = useGameFeed();
-  const viewMode = useSettingsStore((s) => s.mapViewMode);
-  // Calibration needs the plain north-up map.
-  const carView = viewMode === "car" && !calibrating;
-  // Leaflet caches its container size and only re-reads it on window resizes. Watch the Leaflet container itself:
-  // it changes size with the panel layout and with the car-centric frame (toggle, and its box tracking the panel
-  // height), none of which resize the window. Keep the centre fixed so a followed car stays where it should be.
-  useEffect(() => {
-    if (!map) return;
-    const observer = new ResizeObserver(() => map.invalidateSize());
-    observer.observe(map.getContainer());
-    return () => observer.disconnect();
-  }, [map]);
 
   return (
     <div className="relative h-full w-full bg-map-bg">
-      <CarCentricFrame active={carView} projection={projection}>
-        <LiveMap
-          url={season.url}
-          projection={projection}
-          calibrating={calibrating}
-          carView={carView}
-          onReady={setMap}
-          onImageError={setMissingImageUrl}
-        />
-      </CarCentricFrame>
+      <MapView
+        projection={projection}
+        url={season.url}
+        calibrating={calibrating}
+        onReady={setMap}
+        onImageError={setMissingImageUrl}
+      />
       <MapControls map={map} />
       {season.season && <SeasonSwitcher season={season} />}
 

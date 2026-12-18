@@ -1,7 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
+import { useMatch } from "react-router";
 import { toast } from "sonner";
 
+import { DASHBOARD_PATH } from "@/app/routes";
 import { INITIAL_DRAGY_STATE, stepDragy, type DragySample } from "@/features/dragy/lib/dragyRun";
 import { dueCandidates, isRecord, statsForRating, type RecordCandidate } from "@/features/dragy/lib/records";
 import { carQueryOptions, useSaveCarStatsMutation } from "@/hooks/queries";
@@ -27,14 +29,16 @@ function sampleFromPacket(packet: TelemetryPacket): DragySample {
 
 /**
  * Headless Dragy timer, mounted at the app root (like `AutoGearbox`) but active only while the Dragy screen is open
- * (also in split view): nothing is timed or saved otherwise, and closing the screen drops the current run and any
+ * on the dashboard (also in split view; not behind another page such as an instrument cluster): nothing is timed or saved otherwise, and closing the screen drops the current run and any
  * save still counting down. While active it steps the run with every telemetry packet (uncoalesced, so timing also
  * works in a background tab), copies it to `dragyStore` once per animation frame for display, and `SAVE_AFTER_S`
  * after a result is set saves it if it beats the car's best at its rating. The best is fetched fresh right before
  * saving, so a record saved from another screen is respected.
  */
 export function DragyTracker() {
-  const enabled = useUiStore((s) => s.activeScreen === "dragy");
+  const dragyOpen = useUiStore((s) => s.activeScreen === "dragy");
+  const onDashboard = useMatch(DASHBOARD_PATH) !== null;
+  const enabled = dragyOpen && onDashboard;
   const queryClient = useQueryClient();
   const { mutateAsync } = useSaveCarStatsMutation();
   const saveRef = useRef(mutateAsync);

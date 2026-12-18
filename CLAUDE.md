@@ -10,7 +10,7 @@ Two parts, one repo:
 | Part | Path | Stack |
 | --- | --- | --- |
 | Host app | `forza_infotainment/` | Python 3.10+, asyncio, aiohttp, PySide6 (Qt desktop UI) |
-| Infotainment screen | `web/` | React 19, Vite, TypeScript, Tailwind v4, shadcn/ui (Radix), Zustand, TanStack Query, dayjs, Leaflet, uPlot |
+| Infotainment screen | `web/` | React 19, Vite, TypeScript, Tailwind v4, shadcn/ui (Radix), Zustand, TanStack Query, react-router, dayjs, Leaflet, uPlot |
 
 ```
 Forza ──UDP──▶ TelemetryListener ──▶ TelemetryHub ──WebSocket /ws──▶ React app ──▶ telemetryStore (Zustand)
@@ -102,7 +102,7 @@ in the PR instead.
 ### Structure (follow it, do not invent new top-level folders)
 
 ```
-src/app/          root, providers (QueryClient, Tooltip, Toaster, theme sync), ErrorBoundary
+src/app/          root, routes (routes.ts), providers (QueryClient, Tooltip, Toaster, theme sync), ErrorBoundary
 src/api/          plain async functions only (fetch wrapper in http.ts). No React here.
 src/hooks/queries TanStack Query hooks: one hook per file, keys from queryKeys.ts, re-exported in index.ts
 src/hooks/        generic hooks (useClock, useWakeLock, useFullscreen, useMediaQuery)
@@ -128,6 +128,15 @@ src/features/<x>/ feature code: components/, hooks/, lib/ local to the feature
 - **Headless services mount at the app root** (`App.tsx`): `TelemetryConnection`, `RadioEngine`, `AutoGearbox` and
   `DragyTracker` (active only while the Dragy screen is open: it must not record otherwise). Screens and menus
   must never own long-lived resources. This is why the radio keeps playing when menus open.
+- **Pages** (react-router, paths in `app/routes.ts`): the dashboard (`/`, the shell) and instrument clusters
+  (`/cluster/:clusterId`), which replace the dashboard entirely (no gear rail, dock, screens or dashboard map). Root
+  services stay mounted across pages; anything that must only run on the dashboard checks `useMatch("/")` (see
+  `DragyTracker`).
+- **Instrument clusters** live in `features/clusters/designs/<name>/` and are registered in `features/clusters/registry.ts`.
+  They are mostly visual: read the car through the kit's hooks (`hooks/useClusterReadings.ts`) and draw with its
+  components (`ClusterStage`, `Dial`, `ArcGauge`, `ClusterMap`), never by reading `telemetryStore` or converting units
+  themselves; new shared logic goes into the kit (`lib/` with tests). They must fit any screen, phones in portrait
+  included. See `docs/web.md` (Instrument clusters).
 - **Screens** are registered in `features/screens/registry.ts` (lazy-loaded) with an id from `screenIds.ts` and a
   `coverage`: `"map"` (over the map) or `"map-and-details"` (Settings). The gear rail and dock always stay visible.
   Dock entries are data in `features/menu/menuItems.ts` (`type: "screen"` or `type: "action"`).
