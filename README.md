@@ -22,6 +22,10 @@ your home network, and put it next to your wheel or monitor.
 - **Performance timer:** times 0-60 mph, 0-100 mph, the quarter mile and top speed, like a drag timer. Your best results
   are saved for each car and performance level (PI). Find it as **Dragy** in the bottom bar.
 - **Car stats:** every record you've set, filterable by class and car, and sortable.
+- **Instrument clusters:** turn the screen into a car's instrument cluster, full screen. There are various clusters
+  to choose from, from classic analog dials to fully digital ones, some with the live map. Pick one under
+  **Instrument cluster** in the bottom bar; the X in the top-right corner takes you back. The radio keeps playing,
+  and the AUTO button there turns the automatic gearbox on or off.
 - **Live stats:** pedals, steering, engine, tyres, g-forces and race info, updated live.
 - **Live chart:** the last 10, 20 or 30 seconds of power, torque, boost, speed, RPM, throttle, brake and gear as lines
   on one chart. Tap the values at the top to choose which ones are drawn. On a slow tablet, lower the updates per

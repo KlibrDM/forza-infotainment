@@ -19,7 +19,7 @@ You're still welcome to build features yourself; the rest of this guide is for t
 | Part | Path | Stack | Reference |
 | --- | --- | --- | --- |
 | Host app | `forza_infotainment/` | Python 3.10+, asyncio, aiohttp, PySide6 (Qt) | [docs/host.md](docs/host.md) |
-| Infotainment screen | `web/` | React 19, Vite, TypeScript, Tailwind v4, shadcn/ui, Zustand, TanStack Query, Leaflet, uPlot | [docs/web.md](docs/web.md) |
+| Infotainment screen | `web/` | React 19, Vite, TypeScript, Tailwind v4, shadcn/ui, Zustand, TanStack Query, react-router, Leaflet, uPlot | [docs/web.md](docs/web.md) |
 
 [docs/architecture.md](docs/architecture.md) explains how they fit together. The detailed coding conventions (threading
 rules, folder structure, store and API patterns) are in [CLAUDE.md](CLAUDE.md); they apply to everyone, not just AI
@@ -114,6 +114,8 @@ CI (`.github/workflows/ci.yml`) runs the same checks on every push and pull requ
 - Put pure logic in `lib/` folders (web) or pure modules (host) with tests.
 - If you change a field in the telemetry JSON, update `web/src/types/telemetry.ts` in the same change.
 - The screen is a touch-first kiosk UI: hit targets of at least 44 px, no hover-only controls.
+- New instrument clusters are welcome: build them from the cluster kit (reading hooks, stage, dials) as described in
+  [docs/web.md](docs/web.md#writing-a-cluster), and check them at phone, tablet and desktop sizes.
 - When unsure about FH6 specifics (menu names, packet layout), say so in code comments and docs rather than presenting
   a guess as fact.
 - Keep the security rules in [docs/architecture.md](docs/architecture.md#security-model): any device on the network can

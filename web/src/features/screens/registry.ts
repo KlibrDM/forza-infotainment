@@ -1,4 +1,4 @@
-import { ChartLine, LayoutList, Radio, Settings, TableDictionary, Timer, type LucideIcon } from "lucide-react";
+import { ChartLine, Gauge, LayoutList, Radio, Settings, TableDictionary, Timer, type LucideIcon } from "lucide-react";
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 
 import type { ScreenCoverage, ScreenId } from "@/features/screens/screenIds";
@@ -41,6 +41,13 @@ export const SCREENS: Record<ScreenId, ScreenDefinition> = {
     coverage: "map",
     splittable: true,
     component: lazy(() => import("@/features/carStats/CarStatsScreen").then((m) => ({ default: m.CarStatsScreen }))),
+  },
+  clusters: {
+    title: "Instrument cluster",
+    icon: Gauge,
+    coverage: "map",
+    splittable: true,
+    component: lazy(() => import("@/features/clusters/ClustersScreen").then((m) => ({ default: m.ClustersScreen }))),
   },
   media: {
     title: "Media",

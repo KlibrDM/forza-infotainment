@@ -6,7 +6,7 @@ host's API and WebSocket messages, see [host.md](host.md). To set up a dev envir
 [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 **Stack:** React 19 · Vite · TypeScript · Tailwind CSS v4 · shadcn/ui (Radix) · Zustand · TanStack Query · dayjs ·
-Leaflet (react-leaflet) · uPlot (Live chart) · sonner · lucide-react · vitest.
+Leaflet (react-leaflet) · uPlot (Live chart) · react-router (cluster pages) · sonner · lucide-react · vitest.
 
 File paths below are relative to `web/src/` (for example `features/dragy/` is `web/src/features/dragy/`), except those
 that start with `web/`.
@@ -222,7 +222,7 @@ which the game's telemetry screen doesn't show, and which would stretch the axes
   the same ranges; the host's `derived.carClass` uses them too.
 
 The timer runs in the headless `DragyTracker` (`features/dragy/`, mounted in `App.tsx` like `AutoGearbox`), which is
-active only while `uiStore.activeScreen` is `"dragy"`. It reads every packet through `onTelemetryPacket`
+active only while `uiStore.activeScreen` is `"dragy"` and the dashboard is showing (not behind a cluster page). It reads every packet through `onTelemetryPacket`
 (`lib/telemetry/packetListeners.ts`) instead of the once-per-frame store, so timing also works in a background
 tab; the screen reads a per-frame copy from `dragyStore` (not persisted). Right before saving it re-fetches the car's
 records, so a record set from another screen is respected. Run logic and record rules are pure and tested
@@ -247,6 +247,9 @@ records, so a record set from another screen is respected. Run logic and record 
 - Saving a record (Dragy) invalidates the Car stats queries, so the table is fresh when it is next shown.
 
 Sorting, filter and paging helpers are pure and tested (`features/carStats/lib/`).
+
+**Instrument cluster** (dock, gauge icon, after Car stats) lists the instrument clusters; each opens full screen on
+its own page. See [Instrument clusters](#instrument-clusters).
 
 **Restored after a refresh:** the open dock screen and the split view choice are remembered (`uiStore`, `fi.ui` in
 localStorage), so reloading the page reopens the same screen in the same layout. An unknown screen id (for example
@@ -297,15 +300,180 @@ showing is tinted; the button's tooltip says when the next change happens (local
 that slept or had its clock changed catches up. All season images share the map's `id` and calibration; the choice
 (`settingsStore.mapSeason`) is remembered per device. Maps without `seasonUrls` (the placeholder) hide the buttons.
 
+## Instrument clusters
+
+**Instrument cluster** (dock, gauge icon, after Car stats) is a split-view screen (`features/clusters/ClustersScreen.tsx`)
+listing the clusters as cards: a preview picture and a name. Tapping one opens the cluster on its **own page**,
+`/cluster/<id>` (`features/clusters/ClusterPage.tsx`), which replaces the dashboard completely: no gear rail, dock,
+details panel, screens or dashboard map are rendered there (the cluster draws its own map if it has one). The page is:
+
+- **Always dark** (it sets the `dark` class on itself), like a cluster at night, whatever the app theme.
+- **A floating toolbar** (`components/ClusterToolbar.tsx`, top right, over the cluster on a dark backing; the cluster
+  gets the whole page): the AUTO gearbox toggle (only with Settings →
+  Features → Game controls on), radio play / pause, and close (X, or Escape). Close steps back in history when the
+  dashboard opened the page, so the browser's back button doesn't return to the cluster, and replaces the page with the
+  dashboard when it was opened directly (bookmark, reload). The cluster list is still open on return.
+- **Fed by the root services:** `TelemetryConnection`, `RadioEngine` and `AutoGearbox` stay mounted at the app root
+  across pages, so the radio keeps playing and the auto gearbox keeps shifting. `DragyTracker` only runs on the
+  dashboard (`useMatch("/")`), so nothing is timed behind a cluster.
+- **Any screen shape:** clusters must fit desktops, tablets and phones, portrait included, so the landscape overlay
+  (phones in portrait) is only shown on the dashboard.
+
+**Routing:** react-router (declarative `BrowserRouter` in `app/App.tsx`, paths in `app/routes.ts`). The host's static
+handler already serves `index.html` for any path without a file extension, and Vite's dev server does the same, so
+`/cluster/<id>` survives a reload. An unknown cluster id or path goes to the dashboard.
+
+### Analog & digital navigation
+
+`features/clusters/designs/analogDigital/`: a big rev counter (left) and speedometer (right) with the live map between them,
+their discs drawn over the map so it gets rounded cut-outs; a small coolant arc round the lower left of the rev counter
+and a fuel arc round the lower right of the speedometer. Over the map, a bar with the car's class and PI, the radio
+station and whether data is coming in; under it, the clock (telemetry's `distanceTraveled` didn't
+give a usable trip distance in the game, so the cluster doesn't show one). The rev counter shows the gear in a box under the hub (`D3` while the auto gearbox drives), the speedometer a digital speed.
+
+- **Rev counter:** 0 to the car's maximum rpm rounded up to 1000 (`rpmDialMax`), labels in thousands, red zone from
+  90 % of the maximum (`redlineRpm`). The maximum is kept while paused (paused packets are zeroed).
+- **Speedometer:** in the user's unit; the end of scale depends on the car's PI (`SPEED_DIAL_MAX`): 240 km/h (160 mph)
+  up to PI 500, 320 km/h (200 mph) up to 700, 360 km/h (220 mph) up to 800, 440 km/h (280 mph) up to 900 and
+  480 km/h (300 mph) above. `labelStep` keeps at most 13 steps between labels (320 km/h is labelled every 40); when no
+  step divides the scale it ends on an unlabelled minor tick (e.g. 380: labels every 40 up to 360).
+- **Coolant and fuel arcs** (`SideGauges.tsx`): about 45° each, mirrored either side, with their labels and icon
+  inside the arc (between it and the dial). Ticks are lit from the bottom up to the reading; the 50 / 90 / 130 and
+  ½ / full marks are long.
+- **Coolant:** Forza's Data Out has no coolant temperature, so the gauge sits at a normal 90 °C (`COOLANT_TEMP_C`);
+  the top ticks (125 °C and up) are orange.
+- **Fuel:** `fuel` from telemetry (0..1). The reserve ticks (below 10 %, `FUEL_RESERVE`) and the R are red, and every
+  lit tick turns red while in reserve.
+- **Map:** `ClusterMap`, the same map as the dashboard with the user's settings (north-up or car view, trail,
+  season), always following the car and not draggable (`MapView` with `displayOnly`).
+- **Layouts** (`layout.ts`): landscape (1980 × 780 design units) from a width / height ratio of 1; below that a
+  portrait layout with the map on top and the dials side by side underneath, cutting into its bottom edge. The
+  portrait map grows with the screen's height.
+
+### Retro
+
+`features/clusters/designs/retro/`: a speedometer (left)
+and rev counter (right) printed white in near-black round wells with grey outlines (`GaugeWell`) on a dark grey face, cream needles, and small
+round coolant (left) and fuel (right) gauges low in the outer corners, their scales spread evenly over the top
+(`SIDE_SWEEP`, ±62°). No map.
+
+- **Speedometer:** the same PI-based scale as the Analog & digital navigation cluster (`useSpeedScale`), numbered from the first step (no
+  0). Its LCD window shows the gear (where an odometer would be; see the
+  Analog & digital navigation notes on `distanceTraveled`).
+- **Rev counter:** numbers in hundreds ("1/min x 100", so 30 = 3000 rpm), the red zone (`redlineRpm`) as a comb of
+  red bars outside the scale. Its LCD window shows the clock.
+- **Coolant:** 50 to 130 °C, hatched below 60 °C, numbered at 70 and 110, red from 120 °C; reads a fixed 90 °C (see
+  above).
+- **Fuel:** numbered ½ and 1/1, a hatched red reserve below `FUEL_RESERVE`.
+- **Lettering:** a condensed DIN-style face where the system has one (Bahnschrift on Windows), else the system sans.
+- **Layouts** (`layout.ts`): landscape (2000 × 860) from a width / height ratio of 1, the dials side by side; below that
+  portrait (1000 × 1940), the dials stacked with the small gauges side by side under them.
+
+### Chrome ring gauges
+
+`features/clusters/designs/chromeRingGauges/`: a rev counter
+(left) and speedometer (right) with white print on black faces in polished chrome rings (`ChromeDial`), a small oil
+pressure dial raised between them, and fuel (left) and coolant (right) dials tucked behind their outer lower edges. A
+small window between the big dials shows the gear (where an odometer would be). The dark grey background fills the
+whole page. No map.
+
+- **Big dials** (`MAIN_SWEEP`): 0 at the bottom (the needle hangs down at rest), clockwise round the left and over the
+  top to just below 3 o'clock. The rev counter is numbered in thousands ("x1000r/min") with the red zone
+  (`redlineRpm`) as a solid red band behind the ticks. The speedometer has a single scale in the user's unit (the
+  PI-based scale of the other clusters).
+- **Oil pressure:** L to H over the top. Forza sends no oil pressure, so `useOilPressure` simulates it from the revs
+  (`oilPressureFraction`): rising from 0 to a quarter at the car's idle speed (`engineIdleRpm`, 800 rpm if unknown),
+  then linearly to three quarters at 3500 rpm, where it stays. It drops to 0 in menus and while paused.
+- **Fuel:** 0 at the bottom, up the left side to 1, with a red reserve below `FUEL_RESERVE`.
+- **Coolant:** C at the bottom, up the right side to H (red from 120 °C); reads a fixed 90 °C, mid-scale.
+- **Layouts** (`layout.ts`): landscape (2000 × 900) from a width / height ratio of 1, the dials side by side;
+  below that portrait (1000 × 2040), the big dials stacked with the gear window between and the three small dials in
+  a row underneath.
+
+### Ultra-modern digital
+
+`features/clusters/designs/ultraModernDigital/`: everything drawn in
+light on black. A speedometer (left) and rev counter (right) are **open dials** whose outline was traced from a reference photo
+(`shape.ts`; the rev counter is the speedometer's mirror image, and its own outline matched within
+a few pixels): a flat bottom, a tight lower outer corner, a long rounded upper corner and a gently rising top, both
+straight runs reaching out towards the live map between the dials. The map fades out on every edge, softly (a CSS mask of
+two eased gradients, `mask-composite: intersect`), over about 28 % of its height at the top and bottom and
+36 % of its width at the sides.
+
+- **Geometry:** the outline is a smooth path (`lib/outline.ts`, a Catmull-Rom spline through the traced points) in
+  units of the dial's `r` (about half its height). Values are placed by arc length along it, from the zero on the
+  bottom (`SCALE_START`) to the end of scale on the top (`SCALE_END`); depths are offsets along its normal, so the
+  tick zone, the red band and the second strand of the outline follow the shape.
+- **Scales** (`OpenScale`, memoised), from the outline inwards: a near-black tick zone with a grey sheen along the
+  outline; long ticks (0.24 r) that **lean towards the map** instead of pointing at a centre (the outline's normal plus
+  0.8 sideways, as measured); the numbers touching the tick ends; and the **red band** just past the tick ends, under
+  the numbers: solid red (brighter in its outer half), then three rows of shrinking halftone dots, then the mauve-grey
+  face, darker round the digital readout. The band runs from the 0 to 88 % of the scale, narrowing to a thin line
+  at both ends: gradually over the first 30 % of the scale towards the 0, and over the last 16 % at the top (eased in
+  and out, so the edges don't kink).
+  Edges that deep would fold over themselves at the outline's tight corners, so they follow the outline smoothed over
+  1.5 × their depth (`smoothedAt` / the `smoothing` argument of `outlinePoints`), which also gives the band a
+  rounder shape. The face fades out towards the map. The rev counter's outline, ticks and numbers
+  turn orange one label step before the red zone (`redlineRpm`) and red in it. The speed scale is the PI-based one of
+  the other clusters (numbers smaller for three-digit scales).
+- **Needles** (`OpenNeedle`): a short white bar from the outline inwards, leaning like the ticks, with a red halo,
+  trailing a red glow back down the tick zone (stepped slices under a blur, cut along the ticks' lean by
+  `leaningBandPoints` so the glow's leading edge stays parallel to the needle), instead of a needle from the centre.
+- **Readouts:** the speed and the revs (thousands, one decimal) in large digits inside each dial, reaching 0.05 r
+  past its centre towards the map (`READOUT_EDGE`), with the unit on the map side of the speed and before the revs,
+  over a fading line; the radio station under the revs, lined up with their unit (top left of the map in portrait).
+- **Fuel and coolant** (`SideGauges.tsx`): curved tubes round the dials' lower outer corners (also traced, `SIDE`), a
+  white rim lit pale from the lower end up to the reading, with a red reserve (fuel), a blue cold end as long as the
+  reserve and a red hot zone (coolant), `0 ½ 1` and `C H` marks
+  inside the curve and an icon by the outer end. Coolant reads a fixed 90 °C (see above).
+- **Footer:** the clock under the speedometer; the class and PI (in the drive mode's orange) and the gear under the
+  rev counter.
+- **Layouts** (`layout.ts`): landscape (2000 × 820) from a width / height ratio of 1, the map's box reaching a
+  little past the dials' top and bottom lines, so that after its fade the visible map sits between them; below that portrait (1000 wide, growing with
+  the screen's height), the map on top fading into the dials side by side underneath.
+
+### Writing a cluster
+
+Clusters are meant to be mostly visual: read the car through the kit's hooks and draw with its components, rather than
+reading `telemetryStore` and converting units yourself.
+
+1. Add a folder `features/clusters/designs/<name>/` with a component that fills its parent (the whole page;
+   the toolbar floats over its top-right corner, so keep that corner free of anything important). Keep any geometry in a `layout.ts` next to it.
+2. Register it in `features/clusters/registry.ts`: `id` (the URL; never change it once shipped), `name`, a one-sentence
+   `description`, and the lazily imported `component`.
+3. Optionally add a screenshot (2:1, e.g. 480×240 PNG) as `web/public/clusters/<id>.png` and set `preview: "/clusters/<id>.png"`;
+   until then the picker shows a placeholder.
+4. Check it at desktop, landscape tablet, phone landscape and phone portrait sizes, with `tools/simulate_forza.py`.
+
+**The kit** (`features/clusters/`):
+
+| Piece | What it gives you |
+| --- | --- |
+| `hooks/useClusterReadings.ts` | `useSpeed` / `useSpeedScale` (speed in the user's unit, end of scale by PI, label step), `useRpm` / `useRpmScale` (rpm, scale fitted to the car, red zone), `useGear` (with `D` for the auto gearbox; neutral only after 300 ms, like the gear rail, via `useDisplayedGear`), `useFuel`, `useCoolantTemp`, `useOilPressure` (simulated from rpm), `useCarBadge` (class, PI, badge colour). Each selects only what it needs. |
+| `components/ClusterStage.tsx` | `ClusterStage`: a fixed-aspect drawing area in design units that fits any screen (like `object-fit: contain`). `StageSvg`: an SVG layer with the stage's viewBox. `StageBox`: an HTML box placed in design units. Children layer in order. |
+| `lib/stage.ts` | `su(n)`: a CSS length of `n` design units (the registered `--stage-u` property), for HTML inside the stage. |
+| `components/Dial.tsx` | `DialScale` (memoised ticks, numbers, coloured zones), `DialNeedle`, `DialHub`, `DialBezel` (an opaque disc, e.g. to cut into a map). |
+| `components/ArcGauge.tsx` | A small arc gauge (fuel, temperature) in cluster style: a row of ticks lit up to the value (thick, glowing), the rest thin and dim, long major ticks, coloured zones (reserve, hot), labels inside or outside, an alert colour. |
+| `components/ClusterMap.tsx` | The live map for a cluster, with a small "no data" notice. |
+| `lib/gauge.ts` | Pure geometry: `polar`, `valueAngle`, `arcPath`, `buildTicks`, `roundedRectPath`, `polylinePath`. Angles are clock-like: 0° up, clockwise. |
+| `lib/outline.ts` | Free-form outlines for scales that aren't round: `smoothPath` (a spline through traced points), `buildOutline` (arc lengths and normals), `outlineAt`, `smoothedAt`, `lengthsBetween`, `outlinePoints` (parallel curves, fixed or varying offset, optionally from the smoothed outline so deep curves don't fold), `nearestLength`. Tested in `lib/outline.test.ts`. |
+| `lib/scales.ts` | Pure scale rules: `speedDialMax`, `labelStep`, `rpmDialMax`, `redlineRpm`, `oilPressureFraction`, `gearLabel`, constants. Tested in `lib/clusters.test.ts`. |
+
+**Performance:** readings update once per animation frame. Give each needle or readout its own small component that
+calls one hook, and draw scales from the `use…Scale` hooks, which change only with the car; `DialScale` is memoised,
+so keep its object and function props stable (module constants or `useMemo`). Don't put CSS transitions on needles:
+restarted every frame they flicker on slow devices (as the car marker did).
+
 ## Project structure
 
 ```
 web/src/
-  app/                 App root, providers (Query, Tooltip, Toaster, theme), error boundary
+  app/                 App root and routes (dashboard, cluster pages), providers (Query, Tooltip, Toaster, theme),
+                       error boundary
   api/                 HTTP functions (fetch wrapper, server status, radio-browser.info, cars)
   hooks/
     queries/           TanStack Query hooks + query-key factory (one hook per file)
-    useClock, useWakeLock, useFullscreen, useMediaQuery
+    useClock, useWakeLock, useFullscreen, useMediaQuery, useElementHeight, useElementSize
   stores/              Zustand stores
     telemetryStore     live data from the WebSocket (packet, status, trail)
     settingsStore      persisted user preferences
@@ -335,6 +503,8 @@ web/src/
     liveChart/         Live chart screen: uPlot chart, metric cards, sampling, axis ranges (+ tests)
     dragy/             Dragy timer: DragyTracker (headless), screen, run timing and record rules (+ tests)
     carStats/          Car stats screen: current car's records, filterable / sortable / paged records table
+    clusters/          Instrument cluster picker (screen), cluster page, the cluster kit (reading hooks, stage, dials,
+                       gauges, map; + tests) and the clusters themselves (designs/)
     map/               Leaflet map, car marker, trail, follow, calibration UI
     radio/             RadioEngine (headless audio), MiniPlayer, DockVolume, RadioScreen
     screens/           screen registry, overlay host

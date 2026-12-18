@@ -232,3 +232,14 @@
     transform: scaleX(1);
   }
 }
+
+/*
+ * Instrument cluster stage unit (`ClusterStage`): registered as a length so it is computed where it is declared,
+ * against the stage's own container, and inherited as pixels. Unregistered, children inside another size container
+ * (such as the cluster map) would resolve its `cqw` / `cqh` against that one instead.
+ */
+@property --stage-u {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 1px;
+}

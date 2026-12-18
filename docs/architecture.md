@@ -52,6 +52,9 @@ The screen is where features live; the host provides what a browser can't do on 
 - Server state (car names, records, host status) goes through TanStack Query.
 - Long-lived services (`TelemetryConnection`, `RadioEngine`, `AutoGearbox`, `DragyTracker`) mount at the app root, so
   opening or closing screens never stops the radio or the gearbox.
+- The app has two kinds of page (react-router, `web/src/app/routes.ts`): the dashboard (`/`) and full-screen instrument
+  clusters (`/cluster/<id>`). Changing page unmounts the dashboard, map included, but never the root services. The host
+  serves the app for any path without a file extension, so a page survives a reload.
 
 ## Security model
 
