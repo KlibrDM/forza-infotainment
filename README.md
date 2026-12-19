@@ -32,6 +32,8 @@ your home network, and put it next to your wheel or monitor.
   second from 60 to 30 or 20.
 - **Optional game controls** (off until you turn them on): an automatic gearbox with Comfort, Dynamic and Sport modes, a
   gear knob you drag into Drive or Reverse, and a one-tap button for the convertible roof, track mode or drift mode.
+- Your choice of units under **Settings → Display**: km/h or mph, °C or °F, power in hp, kW or PS, torque in Nm, lb-ft
+  or kgf·m, and boost in psi, bar or kPa.
 - Works on several screens at once, in dark or light mode, and keeps your settings on each device.
 
 ## What you need

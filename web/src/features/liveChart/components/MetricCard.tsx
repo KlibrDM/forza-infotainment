@@ -1,6 +1,8 @@
+import { useShallow } from "zustand/react/shallow";
+
 import { METRICS, type MetricId } from "@/features/liveChart/lib/metrics";
 import { cn } from "@/lib/utils";
-import { useSettingsStore } from "@/stores/settingsStore";
+import { selectUnits, useSettingsStore } from "@/stores/settingsStore";
 import { useTelemetryStore } from "@/stores/telemetryStore";
 
 /**
@@ -9,13 +11,13 @@ import { useTelemetryStore } from "@/stores/telemetryStore";
  */
 export function MetricCard({ id, selected, onToggle }: { id: MetricId; selected: boolean; onToggle: () => void }) {
   const metric = METRICS[id];
-  const speedUnit = useSettingsStore((s) => s.speedUnit);
+  const units = useSettingsStore(useShallow(selectUnits));
   const theme = useSettingsStore((s) => s.theme);
   const value = useTelemetryStore((s) => {
-    const v = s.packet ? metric.read(s.packet, speedUnit) : null;
-    return v === null ? "--" : metric.format(v);
+    const v = s.packet ? metric.read(s.packet, units) : null;
+    return v === null ? "--" : metric.format(v, units);
   });
-  const unit = metric.unit(speedUnit);
+  const unit = metric.unit(units);
   const color = metric.color[theme];
 
   return (

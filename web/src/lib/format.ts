@@ -1,7 +1,7 @@
 import dayjs from "dayjs";
 import duration from "dayjs/plugin/duration";
 
-import type { SpeedUnit, TempUnit } from "@/stores/settingsStore";
+import type { BoostUnit, PowerUnit, SpeedUnit, TempUnit, TorqueUnit } from "@/stores/settingsStore";
 
 dayjs.extend(duration);
 
@@ -21,6 +21,26 @@ export const speedLabel = (unit: SpeedUnit) => (unit === "mph" ? "mph" : "km/h")
 
 export const tempFromC = (c: number, unit: TempUnit) => (unit === "f" ? c * 1.8 + 32 : c);
 export const tempLabel = (unit: TempUnit) => (unit === "f" ? "°F" : "°C");
+
+/** Watts in one mechanical horsepower (hp) and one metric horsepower (PS). */
+const W_PER_HP = 745.69987158;
+const W_PER_PS = 735.49875;
+
+export const powerFromKw = (kw: number, unit: PowerUnit) =>
+  unit === "hp" ? (kw * 1000) / W_PER_HP : unit === "ps" ? (kw * 1000) / W_PER_PS : kw;
+export const powerLabel = (unit: PowerUnit) => (unit === "hp" ? "hp" : unit === "ps" ? "PS" : "kW");
+
+export const torqueFromNm = (nm: number, unit: TorqueUnit) =>
+  unit === "lbft" ? nm / 1.3558179483 : unit === "kgm" ? nm / 9.80665 : nm;
+export const torqueLabel = (unit: TorqueUnit) => (unit === "lbft" ? "lb-ft" : unit === "kgm" ? "kgf·m" : "Nm");
+/** Decimals that keep torque readable: kgf·m values are ~10× smaller than Nm. */
+export const torqueDecimals = (unit: TorqueUnit) => (unit === "kgm" ? 1 : 0);
+
+export const boostFromPsi = (psi: number, unit: BoostUnit) =>
+  unit === "bar" ? psi * 0.0689475729 : unit === "kpa" ? psi * 6.89475729 : psi;
+export const boostLabel = (unit: BoostUnit) => (unit === "bar" ? "bar" : unit === "kpa" ? "kPa" : "psi");
+/** Decimals that keep boost readable: about 0.1 psi, 0.01 bar or 1 kPa. */
+export const boostDecimals = (unit: BoostUnit) => (unit === "bar" ? 2 : unit === "kpa" ? 0 : 1);
 
 export function formatDistance(metres: number | undefined, unit: SpeedUnit): string {
   if (!metres || metres < 0) return unit === "mph" ? "0.0 mi" : "0.0 km";

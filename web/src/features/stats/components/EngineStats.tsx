@@ -1,14 +1,32 @@
 import { StatTile } from "@/features/stats/components/StatTile";
 import { formatFixed } from "@/features/stats/lib/units";
-import { clamp01, formatInt, nonNegative } from "@/lib/format";
+import {
+  boostDecimals,
+  boostFromPsi,
+  boostLabel,
+  clamp01,
+  formatInt,
+  nonNegative,
+  powerFromKw,
+  powerLabel,
+  torqueDecimals,
+  torqueFromNm,
+  torqueLabel,
+} from "@/lib/format";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useTelemetryStore } from "@/stores/telemetryStore";
 
 /** RPM, power, torque, boost and fuel. */
 export function EngineStats() {
   const packet = useTelemetryStore((s) => s.packet);
-  const imperial = useSettingsStore((s) => s.speedUnit === "mph");
+  const powerUnit = useSettingsStore((s) => s.powerUnit);
+  const torqueUnit = useSettingsStore((s) => s.torqueUnit);
+  const boostUnit = useSettingsStore((s) => s.boostUnit);
   const d = packet?.derived;
+  // Engine braking and vacuum show as 0, as in the game (see nonNegative).
+  const kw = nonNegative(d?.powerKw);
+  const nm = nonNegative(d?.torqueNm);
+  const psi = nonNegative(d?.boostPsi);
   const fuel = clamp01(packet?.fuel);
 
   return (
@@ -16,14 +34,21 @@ export function EngineStats() {
       <StatTile label="RPM" value={formatInt(packet?.currentEngineRpm)} />
       <StatTile label="Max RPM" value={formatInt(packet?.engineMaxRpm)} />
       <StatTile label="Idle RPM" value={formatInt(packet?.engineIdleRpm)} />
-      {/* Engine braking and vacuum show as 0, as in the game (see nonNegative). */}
       <StatTile
         label="Power"
-        value={formatInt(nonNegative(imperial ? d?.powerHp : d?.powerKw))}
-        unit={imperial ? "hp" : "kW"}
+        value={formatInt(kw === undefined ? undefined : powerFromKw(kw, powerUnit))}
+        unit={powerLabel(powerUnit)}
       />
-      <StatTile label="Torque" value={formatInt(nonNegative(d?.torqueNm))} unit="Nm" />
-      <StatTile label="Boost" value={formatFixed(nonNegative(d?.boostPsi), 1)} unit="psi" />
+      <StatTile
+        label="Torque"
+        value={formatFixed(nm === undefined ? undefined : torqueFromNm(nm, torqueUnit), torqueDecimals(torqueUnit))}
+        unit={torqueLabel(torqueUnit)}
+      />
+      <StatTile
+        label="Boost"
+        value={formatFixed(psi === undefined ? undefined : boostFromPsi(psi, boostUnit), boostDecimals(boostUnit))}
+        unit={boostLabel(boostUnit)}
+      />
       <StatTile label="Fuel" value={packet?.fuel !== undefined ? Math.round(fuel * 100) : "--"} unit="%">
         <div className="mt-1 h-1 overflow-hidden rounded-full bg-background/70">
           <div className={fuel < 0.15 ? "h-full bg-destructive" : "h-full bg-success"} style={{ width: `${fuel * 100}%` }} />

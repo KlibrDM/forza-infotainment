@@ -6,6 +6,11 @@ import type { Season } from "@/lib/map/season";
 export type Theme = "dark" | "light";
 export type SpeedUnit = "kmh" | "mph";
 export type TempUnit = "c" | "f";
+/** hp = mechanical horsepower, ps = metric horsepower. */
+export type PowerUnit = "hp" | "kw" | "ps";
+/** kgm = kilogram-force metre (kgf·m). */
+export type TorqueUnit = "nm" | "lbft" | "kgm";
+export type BoostUnit = "psi" | "bar" | "kpa";
 export type MapViewMode = "north" | "car";
 /** "auto" follows the game's weekly rotation (`SEASON_SCHEDULE`); a season pins that map image. */
 export type MapSeasonSetting = "auto" | Season;
@@ -14,6 +19,9 @@ type SettingsState = {
   theme: Theme;
   speedUnit: SpeedUnit;
   tempUnit: TempUnit;
+  powerUnit: PowerUnit;
+  torqueUnit: TorqueUnit;
+  boostUnit: BoostUnit;
   /** Empty = same-origin `/ws`. */
   wsUrlOverride: string;
   mapFollowCar: boolean;
@@ -45,6 +53,9 @@ export const useSettingsStore = create<SettingsState>()(
       theme: "dark",
       speedUnit: "kmh",
       tempUnit: "c",
+      powerUnit: "hp",
+      torqueUnit: "nm",
+      boostUnit: "psi",
       wsUrlOverride: "",
       mapFollowCar: true,
       mapViewMode: "north",
@@ -57,8 +68,9 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: "fi.settings",
-      // v2 added mapViewMode, v3 gameControls, v4 radioOnHost, v5 mapSeason (missing keys fall back to the defaults above)
-      version: 5,
+      // v2 added mapViewMode, v3 gameControls, v4 radioOnHost, v5 mapSeason, v6 powerUnit / torqueUnit / boostUnit
+      // (missing keys fall back to the defaults above)
+      version: 6,
       migrate: (persisted) => persisted as SettingsState,
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => {
@@ -69,3 +81,19 @@ export const useSettingsStore = create<SettingsState>()(
     },
   ),
 );
+
+/** The measurement units chosen in Settings → Display, for code that converts several kinds of value. */
+export type Units = {
+  speed: SpeedUnit;
+  power: PowerUnit;
+  torque: TorqueUnit;
+  boost: BoostUnit;
+};
+
+/** Selects `Units`: subscribe with `useShallow`, it builds a new object each call. */
+export const selectUnits = (s: SettingsState): Units => ({
+  speed: s.speedUnit,
+  power: s.powerUnit,
+  torque: s.torqueUnit,
+  boost: s.boostUnit,
+});

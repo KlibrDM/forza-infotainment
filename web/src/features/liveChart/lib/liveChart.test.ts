@@ -4,6 +4,7 @@ import { AXIS_DIVISIONS, axisRange, axisSplits, formatAxisValue, niceStep } from
 import { METRIC_IDS, METRICS } from "@/features/liveChart/lib/metrics";
 import { GAP_S, HISTORY_S, SampleWindow } from "@/features/liveChart/lib/sampleWindow";
 import { type ChartRate, SampleGate } from "@/features/liveChart/lib/sampling";
+import type { Units } from "@/stores/settingsStore";
 import type { TelemetryPacket } from "@/types/telemetry";
 
 describe("niceStep", () => {
@@ -166,32 +167,54 @@ describe("metrics", () => {
     },
   } as unknown as TelemetryPacket;
 
+  const metric: Units = { speed: "kmh", power: "kw", torque: "nm", boost: "psi" };
+  const imperial: Units = { speed: "mph", power: "hp", torque: "lbft", boost: "bar" };
+
   it("reads values in the chosen units", () => {
-    expect(METRICS.power.read(packet, "kmh")).toBe(200);
-    expect(METRICS.power.read(packet, "mph")).toBe(268.2);
-    expect(METRICS.speed.read(packet, "mph")).toBe(99.4);
-    expect(METRICS.throttle.read(packet, "kmh")).toBe(50);
+    expect(METRICS.power.read(packet, metric)).toBe(200);
+    expect(METRICS.power.read(packet, imperial)).toBeCloseTo(268.2, 1);
+    expect(METRICS.power.read(packet, { ...metric, power: "ps" })).toBeCloseTo(271.9, 1);
+    expect(METRICS.torque.read(packet, imperial)).toBeCloseTo(309.8, 1);
+    expect(METRICS.speed.read(packet, imperial)).toBe(99.4);
+    expect(METRICS.throttle.read(packet, metric)).toBe(50);
+    const boosted = { ...packet, derived: { ...packet.derived, boostPsi: 14.5 } };
+    expect(METRICS.boost.read(boosted, imperial)).toBeCloseTo(1.0, 2);
+  });
+
+  it("labels, formats and scales values in the chosen units", () => {
+    expect(METRICS.power.unit(metric)).toBe("kW");
+    expect(METRICS.power.unit(imperial)).toBe("hp");
+    expect(METRICS.torque.unit(imperial)).toBe("lb-ft");
+    expect(METRICS.boost.unit(imperial)).toBe("bar");
+    expect(METRICS.boost.format(1.234, imperial)).toBe("1.23");
+    expect(METRICS.boost.format(1.234, metric)).toBe("1.2");
+    expect(METRICS.boost.minTop(metric)).toBe(4);
+    expect(METRICS.boost.minTop(imperial)).toBeCloseTo(0.28, 2);
+    expect(METRICS.torque.minTop({ ...metric, torque: "kgm" })).toBeCloseTo(10.2, 1);
   });
 
   it("shows engine braking and vacuum as 0", () => {
-    expect(METRICS.boost.read(packet, "kmh")).toBe(0);
+    expect(METRICS.boost.read(packet, metric)).toBe(0);
+    expect(METRICS.boost.read(packet, imperial)).toBe(0);
     const braking = { ...packet, derived: { ...packet.derived, powerKw: -42, powerHp: -56, torqueNm: -120 } };
-    expect(METRICS.power.read(braking, "kmh")).toBe(0);
-    expect(METRICS.power.read(braking, "mph")).toBe(0);
-    expect(METRICS.torque.read(braking, "kmh")).toBe(0);
+    expect(METRICS.power.read(braking, metric)).toBe(0);
+    expect(METRICS.power.read(braking, imperial)).toBe(0);
+    expect(METRICS.torque.read(braking, imperial)).toBe(0);
   });
 
   it("plots reverse and neutral below the first gear", () => {
-    expect(METRICS.gear.read(packet, "kmh")).toBe(-1);
-    expect(METRICS.gear.read({ ...packet, gear: 11 }, "kmh")).toBe(0);
-    expect(METRICS.gear.read({ ...packet, gear: 3 }, "kmh")).toBe(3);
-    expect(METRICS.gear.format(-1)).toBe("R");
+    expect(METRICS.gear.read(packet, metric)).toBe(-1);
+    expect(METRICS.gear.read({ ...packet, gear: 11 }, metric)).toBe(0);
+    expect(METRICS.gear.read({ ...packet, gear: 3 }, metric)).toBe(3);
+    expect(METRICS.gear.format(-1, metric)).toBe("R");
   });
 
   it("gives null for values a Sled packet doesn't carry", () => {
     const sled = { currentEngineRpm: 1000, derived: { speedKmh: 10, speedMph: 6 } } as unknown as TelemetryPacket;
-    expect(METRICS.power.read(sled, "kmh")).toBeNull();
-    expect(METRICS.gear.read(sled, "kmh")).toBeNull();
+    expect(METRICS.power.read(sled, metric)).toBeNull();
+    expect(METRICS.torque.read(sled, imperial)).toBeNull();
+    expect(METRICS.boost.read(sled, imperial)).toBeNull();
+    expect(METRICS.gear.read(sled, metric)).toBeNull();
   });
 
   it("gives every metric its own line and text color in both themes", () => {
