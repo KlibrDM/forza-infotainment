@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDate, formatLapTime, mpsToKmh, nonNegative, speedFromKmh } from "@/lib/format";
+import {
+  boostFromPsi,
+  boostLabel,
+  formatDate,
+  formatLapTime,
+  mpsToKmh,
+  nonNegative,
+  powerFromKw,
+  powerLabel,
+  speedFromKmh,
+  torqueFromNm,
+  torqueLabel,
+} from "@/lib/format";
 
 describe("formatDate", () => {
   it("formats ISO timestamps as a calendar date", () => {
@@ -42,5 +54,28 @@ describe("nonNegative", () => {
     expect(nonNegative(310.4)).toBe(310.4);
     expect(nonNegative(undefined)).toBeUndefined();
     expect(nonNegative(Number.NaN)).toBeUndefined();
+  });
+});
+
+describe("engine units", () => {
+  it("converts power from kW", () => {
+    expect(powerFromKw(100, "kw")).toBe(100);
+    expect(powerFromKw(100, "hp")).toBeCloseTo(134.1, 1);
+    expect(powerFromKw(100, "ps")).toBeCloseTo(136.0, 1);
+    expect(powerLabel("ps")).toBe("PS");
+  });
+
+  it("converts torque from Nm", () => {
+    expect(torqueFromNm(100, "nm")).toBe(100);
+    expect(torqueFromNm(100, "lbft")).toBeCloseTo(73.76, 2);
+    expect(torqueFromNm(100, "kgm")).toBeCloseTo(10.2, 1);
+    expect(torqueLabel("lbft")).toBe("lb-ft");
+  });
+
+  it("converts boost from psi", () => {
+    expect(boostFromPsi(14.5, "psi")).toBe(14.5);
+    expect(boostFromPsi(14.5038, "bar")).toBeCloseTo(1, 3);
+    expect(boostFromPsi(14.5038, "kpa")).toBeCloseTo(100, 1);
+    expect(boostLabel("kpa")).toBe("kPa");
   });
 });

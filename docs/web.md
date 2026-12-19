@@ -45,6 +45,12 @@ the screen to landscape with the Screen Orientation API. Android browsers suppor
 don't, so the page keeps turning with the device. iPhone Safari has no fullscreen for web pages, so there the overlay
 only shows the text.
 
+**Units (Settings → Display):** speed and distance (`speedUnit`: km/h, mph), temperature (`tempUnit`: °C, °F), power
+(`powerUnit`: hp, the default, kW or PS), torque (`torqueUnit`: Nm, lb-ft, kgf·m) and boost (`boostUnit`: psi, bar,
+kPa); power, torque and boost were added in `fi.settings` v6. The host sends `powerKw`, `torqueNm` and `boostPsi`;
+the screen converts them with `powerFromKw` / `torqueFromNm` / `boostFromPsi` in `lib/format.ts` (with labels and
+decimals per unit). `selectUnits` (with `useShallow`) gives code that needs several of them one `Units` object.
+
 **Game controls (Settings → Features):** everything that presses keys in the game is off until the **Game controls**
 checkbox is ticked (`settingsStore.gameControls`, `fi.settings` v3, default off). While off, the AUTO button, the drive mode
 buttons (Comfort / Dynamic / Sport) and the convertible / track / drift button are hidden, the gear knob still shows the gear but can't be dragged, the headless
@@ -148,7 +154,8 @@ press, `features/radio/lib/volume.ts`) and a slider you can drag. Changing the v
 **Live stats** (dock, layout-list icon) shows the detailed telemetry grouped by category: **Inputs** (throttle, brake,
 clutch, handbrake, steering), **Engine** (RPM, power, torque, boost, fuel), **Tyres** (temperature, slip ratio/angle,
 combined slip, suspension travel per wheel), **Motion** (speed, lateral/longitudinal/vertical g, pitch, roll,
-altitude, distance) and **Session** (position, lap, lap and race times). Power, torque and boost never show below
+altitude, distance) and **Session** (position, lap, lap and race times). Power, torque and boost show in the units
+chosen in Settings → Display and never show below
 zero, as in the game's own telemetry screen (see the Live chart below). The **split view** button in its header puts
 the screen next to the map instead of over it: the map keeps half of its column and stays usable, and the vehicle
 panel stays visible. A screen opts in with `splittable: true` in `features/screens/registry.ts`. Split view needs a
@@ -162,8 +169,9 @@ wider. Below 1024 px there is no split view and the panel keeps 300 px, since it
 
 **Live chart** (dock, chart-line icon, after Live stats) draws the last 10, 20 or 30 seconds (**Time frame**,
 default 10 s) of the selected values on one chart and supports split view. Cards on top show the live values of **Power**, **Torque**, **Boost**, **Speed**,
-**RPM**, **Throttle**, **Brake** and **Gear**; tapping one tracks it on the chart (Power and Torque by default). Power
-and speed follow the speed unit setting. Power, torque and boost are clamped at 0 (`nonNegative` in `lib/format.ts`,
+**RPM**, **Throttle**, **Brake** and **Gear**; tapping one tracks it on the chart (Power and Torque by default). Power,
+torque, boost and speed are in the units chosen in Settings → Display (`Units`); the minimum axis top of torque and
+boost is converted too (`minTop(units)`), and changing a unit clears the history, which is in the old units. Power, torque and boost are clamped at 0 (`nonNegative` in `lib/format.ts`,
 shared with Live stats): over UDP they go negative under engine braking (power, torque) and intake vacuum (boost),
 which the game's telemetry screen doesn't show, and which would stretch the axes below zero. Implementation
 (`features/liveChart/`):

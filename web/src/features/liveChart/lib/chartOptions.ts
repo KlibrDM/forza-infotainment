@@ -3,7 +3,7 @@ import uPlot from "uplot";
 import { AXIS_DIVISIONS, axisRange, formatAxisValue } from "@/features/liveChart/lib/axisRange";
 import { METRICS, type MetricId } from "@/features/liveChart/lib/metrics";
 import type { TimeFrame } from "@/features/liveChart/lib/sampleWindow";
-import type { SpeedUnit, Theme } from "@/stores/settingsStore";
+import type { Theme, Units } from "@/stores/settingsStore";
 
 /** Recessive axes and grid: the lines carry the data. */
 const INK = {
@@ -32,7 +32,7 @@ const yAxisSize =
   };
 
 /** What the axis cap says: the unit, or the name for values without one (RPM, gear). */
-const axisTitle = (id: MetricId, speedUnit: SpeedUnit) => METRICS[id].unit(speedUnit) || METRICS[id].label;
+const axisTitle = (id: MetricId, units: Units) => METRICS[id].unit(units) || METRICS[id].label;
 
 /** uPlot's computed axis box (CSS px). Not in its types, but stable across 1.6.x: `_pos` is the edge at the plot. */
 type AxisLayout = { _pos: number; _size: number; _show: boolean; side: uPlot.Axis.Side };
@@ -41,7 +41,7 @@ type AxisLayout = { _pos: number; _size: number; _show: boolean; side: uPlot.Axi
  * Draws a cap above each y axis: its title in the axis text color and, under it, a short horizontal bar in the line's
  * color. The color ties the axis to its line without a vertical stroke that could be read as data.
  */
-function drawAxisCaps(u: uPlot, metrics: readonly MetricId[], theme: Theme, speedUnit: SpeedUnit) {
+function drawAxisCaps(u: uPlot, metrics: readonly MetricId[], theme: Theme, units: Units) {
   const px = uPlot.pxRatio;
   const ctx = u.ctx;
   ctx.save();
@@ -55,7 +55,7 @@ function drawAxisCaps(u: uPlot, metrics: readonly MetricId[], theme: Theme, spee
     const x0 = (left + AXIS_GAP) * px;
     const width = (axis._size - AXIS_GAP * 2) * px;
     ctx.fillStyle = METRICS[id].text[theme];
-    ctx.fillText(axisTitle(id, speedUnit), x0 + width / 2, CAP_TEXT_BASELINE * px);
+    ctx.fillText(axisTitle(id, units), x0 + width / 2, CAP_TEXT_BASELINE * px);
     ctx.fillStyle = METRICS[id].color[theme];
     ctx.fillRect(x0, CAP_BAR_TOP * px, width, CAP_BAR_HEIGHT * px);
   });
@@ -75,7 +75,7 @@ const evenSplits = (min: number, max: number, count: number) =>
 export function chartOptions(
   metrics: readonly MetricId[],
   theme: Theme,
-  speedUnit: SpeedUnit,
+  units: Units,
   timeFrame: TimeFrame,
   size: { width: number; height: number },
   lastTime: () => number | null,
@@ -98,7 +98,8 @@ export function chartOptions(
       },
       ...Object.fromEntries(
         metrics.map((id) => {
-          const { floor, minTop, stepped } = METRICS[id];
+          const { floor, stepped } = METRICS[id];
+          const minTop = METRICS[id].minTop(units);
           const range: uPlot.Scale.Range = (_u, min, max) => {
             const r = axisRange(min, max, floor, minTop, stepped);
             return [r.min, r.max];
@@ -128,7 +129,7 @@ export function chartOptions(
           // Labels in the line's hue (a shade readable as text), so each axis matches its line.
           stroke: METRICS[id].text[theme],
           font: FONT,
-          size: yAxisSize(axisTitle(id, speedUnit)),
+          size: yAxisSize(axisTitle(id, units)),
           gap: AXIS_GAP,
           ticks: { show: false },
           grid: { show: i === 0, stroke: ink.grid, width: 1 },
@@ -150,6 +151,6 @@ export function chartOptions(
         }),
       ),
     ],
-    hooks: { draw: [(u) => drawAxisCaps(u, metrics, theme, speedUnit)] },
+    hooks: { draw: [(u) => drawAxisCaps(u, metrics, theme, units)] },
   };
 }
