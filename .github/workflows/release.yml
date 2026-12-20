@@ -1,0 +1,107 @@
+name: Release
+
+# Publishes a GitHub release whenever main holds a version that has no tag yet.
+# Start a release with `python tools/release.py patch|minor|major` (opens a version-bump PR);
+# merging that PR runs this. "Run workflow" on main retries a failed release.
+
+on:
+  push:
+    branches: [main]
+    paths: [pyproject.toml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Find the version
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.tag.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      # Fails if pyproject.toml, __init__.py and the web package disagree.
+      - id: version
+        run: |
+          version=$(python tools/release.py --check)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - id: tag
+        env:
+          TAG: v${{ steps.version.outputs.version }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
+            echo "$TAG is already released; nothing to do."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: Build the Windows app
+    needs: check
+    if: needs.check.outputs.release == 'true'
+    runs-on: windows-latest
+    env:
+      ZIP: ForzaInfotainment-${{ needs.check.outputs.version }}-windows.zip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+      - name: Web checks
+        working-directory: web
+        run: |
+          npm ci
+          npm run lint
+          npm test
+      - name: Build (web app + PyInstaller)
+        run: ./scripts/build_exe.ps1
+      - name: Zip
+        run: Compress-Archive -Path dist/ForzaInfotainment -DestinationPath $env:ZIP
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-app
+          path: ${{ env.ZIP }}
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish the release
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # creates the tag and the release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-app
+      - name: Create the release
+        run: |
+          gh release create "$TAG" ForzaInfotainment-*-windows.zip \
+            --target "$GITHUB_SHA" \
+            --title "Forza Infotainment $TAG" \
+            --generate-notes \
+            --latest

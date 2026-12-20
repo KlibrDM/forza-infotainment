@@ -30,6 +30,7 @@ launch.bat                                   # Windows: first-run setup + start 
 .venv\Scripts\python -m pytest -q            # Python tests
 cd web && npm run dev                        # Vite dev server (needs the Python app on :8080)
 cd web && npm run lint && npm test && npm run build   # web checks (build also type-checks)
+.venv\Scripts\python tools\release.py patch  # bump the version everywhere + open a release PR (see CONTRIBUTING.md)
 ```
 
 If pip fails with `CERTIFICATE_VERIFY_FAILED` (TLS-inspecting antivirus or proxy), add `--use-feature=truststore`.
@@ -188,7 +189,9 @@ host's player instead. This is the one place the frontend talks to a non-same-or
   `web/public/`, because Vite copies everything in `public/` into every build and the `.exe`.
 - Line endings are normalised by `.gitattributes` (LF; `.bat`/`.ps1` CRLF).
 - Never put personal data (names, emails, local paths) in code, docs, or requests to external services.
-- Versions are kept in sync in three places: `pyproject.toml`, `forza_infotainment/__init__.py`, `web/package.json`.
+- Versions are kept in sync in `pyproject.toml`, `forza_infotainment/__init__.py`, `web/package.json` and
+  `web/package-lock.json`. Change them only with `tools/release.py` (it opens a release PR; merging it makes the
+  Release workflow build and publish `vX.Y.Z`). A new file holding the version goes in its `VERSION_FILES`.
 - License: MIT for code. The map artwork is not covered (see README).
 
 ## Working style for contributors
