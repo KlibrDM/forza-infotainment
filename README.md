@@ -6,7 +6,7 @@ Forza Infotainment shows live details about the car you're driving, a map with y
 performance timer that keeps your best runs. Run the app on your gaming PC, open the screen in any web browser on
 your home network, and put it next to your wheel or monitor.
 
-<!-- Screenshot: add one here, for example docs/images/screen.webp -->
+<img width="1490" height="840" alt="preview_1" src="https://github.com/user-attachments/assets/2db6aa05-115e-48c0-a725-c575cc539eb2" />
 
 > This project is entirely vibe coded with Claude Code. It is provided "as is", without warranty of any kind, as
 > described in the [MIT LICENSE](LICENSE).
@@ -171,3 +171,14 @@ Found a bug or have an idea? [Open an issue](../../issues). Want to help build i
 - Radio stations come from [radio-browser.info](https://www.radio-browser.info).
 - Forza Horizon 6's Data Out format is assumed to match Forza Horizon 4 and 5. If something looks wrong, please
   [open an issue](../../issues).
+
+## Screenshots
+
+### Car stats
+
+<img width="1490" height="840" alt="preview_2" src="https://github.com/user-attachments/assets/02037bf8-945c-4cce-a6ba-4f8e0ed55639" />
+
+
+### Instrument cluster
+
+<img width="1490" height="840" alt="preview_3" src="https://github.com/user-attachments/assets/6d7fcd5e-97b2-41db-90d5-9911d4e511ab" />
