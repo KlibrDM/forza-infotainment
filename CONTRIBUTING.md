@@ -137,7 +137,9 @@ Re-encoding a map is fine only at the same pixel size, or its calibration breaks
 powershell -ExecutionPolicy Bypass -File scripts\build_exe.ps1
 ```
 
-This produces `dist\ForzaInfotainment\ForzaInfotainment.exe` with the web app bundled.
+This produces `dist\ForzaInfotainment\ForzaInfotainment.exe` with the web app bundled. The .exe embeds the app icon,
+which `tools\make_app_icon.py` renders from the same drawing as the window icon (`ui/theme.app_icon`). If Explorer
+still shows an older icon after a rebuild, that is its icon cache: rename the .exe or restart Explorer.
 
 ### Releasing
 

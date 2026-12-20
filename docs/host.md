@@ -258,6 +258,7 @@ tools/
   update_car_list.py      Refreshes the bundled car list from the gist
   make_placeholder_map.py Generates web/public/maps/placeholder.svg
   make_map_tiles.py       Cuts map images into the WebP tiles the web app loads (needs Pillow)
+  make_app_icon.py        Renders the app icon to the .ico embedded in the .exe (run by build_exe.ps1)
 scripts/build_exe.ps1     Standalone Windows build (PyInstaller)
 .github/workflows/ci.yml  Tests, lint and build on every push / PR
 ```
