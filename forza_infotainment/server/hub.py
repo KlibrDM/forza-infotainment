@@ -3,7 +3,7 @@
 Protocol (all messages are JSON text frames)::
 
     server -> client
-      {"type": "hello",     "version": "1.0.0", "status": {...}}
+      {"type": "hello",     "version": "<app version>", "status": {...}}
       {"type": "telemetry", "seq": 123, "data": {...decoded packet...}}
       {"type": "status",    "status": {...}}           # listener state changed
       {"type": "radio",     "status": "playing", "url": "https://..."}  # host radio player state

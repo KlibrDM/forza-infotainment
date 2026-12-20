@@ -143,9 +143,28 @@ still shows an older icon after a rebuild, that is its icon cache: rename the .e
 
 ### Releasing
 
-1. Bump the version in all three places: `pyproject.toml`, `forza_infotainment/__init__.py` and `web/package.json`.
-2. Refresh the bundled car list (`tools\update_car_list.py`) and commit the result.
-3. Build the app (above), zip the `dist\ForzaInfotainment` folder and attach it to a GitHub release.
+Releases are automated. From an up-to-date, clean `main`:
+
+```powershell
+.venv\Scripts\python tools\release.py patch
+```
+
+Use `patch`, `minor`, `major` or an exact version such as `1.4.0` (`--dry-run` shows what would change). The script:
+
+1. refreshes the bundled car list (`tools\update_car_list.py`; skip with `--no-car-list`),
+2. creates the branch `release/vX.Y.Z` and writes the version into every file that holds it: `pyproject.toml`,
+   `forza_infotainment/__init__.py`, `web/package.json` and `web/package-lock.json`,
+3. commits, pushes and opens the pull request "Release vX.Y.Z" with the GitHub CLI (`gh`; with `--no-push` it stops
+   after the commit).
+
+`main` only accepts pull requests, so the version lands through that PR. When it is merged, the **Release** workflow
+(`.github/workflows/release.yml`) sees a version on `main` that has no tag yet, runs the tests, builds the app with
+`scripts\build_exe.ps1` on Windows, and publishes the GitHub release `vX.Y.Z` (tag, generated notes and
+`ForzaInfotainment-X.Y.Z-windows.zip`). If a run fails, fix the cause and use **Run workflow** on `main` to retry: it
+only publishes versions that have no tag.
+
+`python tools\release.py --check` prints the version and fails if the files disagree; a test runs the same check in
+CI, so a hand edit that misses a file is caught.
 
 ## License
 
