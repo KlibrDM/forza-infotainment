@@ -8,6 +8,9 @@ your home network, and put it next to your wheel or monitor.
 
 <!-- Screenshot: add one here, for example docs/images/screen.webp -->
 
+> This project is entirely vibe coded with Claude Code. It is provided "as is", without warranty of any kind, as
+> described in the [MIT LICENSE](LICENSE).
+
 > Unofficial fan project. Not affiliated with or endorsed by Microsoft, Xbox Game Studios or Playground Games.
 > "Forza" and "Forza Horizon" are trademarks of Microsoft Corporation.
 
