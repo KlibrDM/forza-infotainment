@@ -56,6 +56,9 @@ export function FeatureSettings() {
         checked={gameControls}
         onCheckedChange={setGameControls}
       >
+        <p className="mt-3 text-sm font-medium text-destructive">
+          PC only. The game and the host app must run on the same PC.
+        </p>
         <ul className="mt-3 space-y-2.5">
           {GAME_CONTROLS.map(({ icon: Icon, title, description }) => (
             <li key={title} className="flex items-center gap-3">
