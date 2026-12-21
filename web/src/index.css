@@ -214,6 +214,13 @@
   [data-car-view] .car-marker {
     transform: rotate(var(--map-heading, 0deg)) scale(var(--marker-scale, 1));
   }
+  /*
+   * Markers that must stay upright on screen (the GPS destination pin): in the car view they turn back by the map's
+   * angle, like the car marker. Each sets its own transform-origin (the point that sits on the spot).
+   */
+  [data-car-view] .map-upright {
+    transform: rotate(var(--map-heading, 0deg));
+  }
 }
 /* Countdown bars (Dragy save / reset): fills left to right; started part-way with a negative animation-delay. */
 @keyframes countdown-reveal {

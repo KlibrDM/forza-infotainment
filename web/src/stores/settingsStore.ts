@@ -42,6 +42,11 @@ type SettingsState = {
    * controls stay here; `RadioEngine` sends the wanted state to the host instead of playing it. Per device.
    */
   radioOnHost: boolean;
+  /**
+   * Settings → Features (experimental): the expanded map and GPS routes. Off by default; while off, the map has no
+   * expand button, no route or destination pin is shown anywhere and `NavigationEngine` loads no road data.
+   */
+  gpsNavigation: boolean;
 
   set: <K extends keyof Omit<SettingsState, "set">>(key: K, value: SettingsState[K]) => void;
 };
@@ -64,13 +69,14 @@ export const useSettingsStore = create<SettingsState>()(
       keepScreenAwake: true,
       gameControls: false,
       radioOnHost: false,
+      gpsNavigation: false,
       set: (key, value) => set({ [key]: value } as Partial<SettingsState>),
     }),
     {
       name: "fi.settings",
-      // v2 added mapViewMode, v3 gameControls, v4 radioOnHost, v5 mapSeason, v6 powerUnit / torqueUnit / boostUnit
-      // (missing keys fall back to the defaults above)
-      version: 6,
+      // v2 added mapViewMode, v3 gameControls, v4 radioOnHost, v5 mapSeason, v6 powerUnit / torqueUnit / boostUnit,
+      // v7 gpsNavigation (missing keys fall back to the defaults above)
+      version: 7,
       migrate: (persisted) => persisted as SettingsState,
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => {

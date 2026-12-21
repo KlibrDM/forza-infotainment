@@ -47,6 +47,19 @@ export function formatDistance(metres: number | undefined, unit: SpeedUnit): str
   return unit === "mph" ? `${(metres / 1609.344).toFixed(1)} mi` : `${(metres / 1000).toFixed(1)} km`;
 }
 
+/**
+ * A route distance: metres (to 10 m) below 1 km, else km with one decimal; for mph users feet (to 50 ft) below
+ * 0.1 mi, else miles with one decimal.
+ */
+export function formatRouteDistance(metres: number, unit: SpeedUnit): string {
+  const m = Math.max(0, metres);
+  if (unit === "mph") {
+    const miles = m / 1609.344;
+    return miles < 0.1 ? `${Math.round(m / 0.3048 / 50) * 50} ft` : `${miles.toFixed(1)} mi`;
+  }
+  return m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`;
+}
+
 /** Calendar date ("3 Dec 2026") from an ISO timestamp, or "--" when missing or invalid. */
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return "--";

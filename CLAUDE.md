@@ -126,8 +126,9 @@ src/features/<x>/ feature code: components/, hooks/, lib/ local to the feature
 - **Server state goes through TanStack Query:** API function in `src/api/`, hook in `src/hooks/queries/`, keys from
   `queryKeys`/`mutationKeys`. UI-side effects such as toasts belong at the call site
   (see `features/dragy/DragyTracker.tsx`).
-- **Headless services mount at the app root** (`App.tsx`): `TelemetryConnection`, `RadioEngine`, `AutoGearbox` and
-  `DragyTracker` (active only while the Dragy screen is open: it must not record otherwise). Screens and menus
+- **Headless services mount at the app root** (`App.tsx`): `TelemetryConnection`, `RadioEngine`, `AutoGearbox`,
+  `DragyTracker` (active only while the Dragy screen is open: it must not record otherwise) and `NavigationEngine`
+  (GPS route for `navigationStore`). Screens and menus
   must never own long-lived resources. This is why the radio keeps playing when menus open.
 - **Pages** (react-router, paths in `app/routes.ts`): the dashboard (`/`, the shell) and instrument clusters
   (`/cluster/:clusterId`), which replace the dashboard entirely (no gear rail, dock, screens or dashboard map). Root
@@ -141,7 +142,7 @@ src/features/<x>/ feature code: components/, hooks/, lib/ local to the feature
 - **Screens** are registered in `features/screens/registry.ts` (lazy-loaded) with an id from `screenIds.ts` and a
   `coverage`: `"map"` (over the map) or `"map-and-details"` (Settings). The gear rail and dock always stay visible.
   Dock entries are data in `features/menu/menuItems.ts` (`type: "screen"` or `type: "action"`).
-- **Persisted stores** (`settings`, `radio`, `map-calibration`, `gearbox`, `keybinds`, `ui`, `live-chart`) use `persist` with a `name` (`fi.*`), a `version`,
+- **Persisted stores** (`settings`, `radio`, `map-calibration`, `gearbox`, `keybinds`, `ui`, `live-chart`, `navigation`) use `persist` with a `name` (`fi.*`), a `version`,
   and `partialize`. Never persist functions or play state. Bump `version` (and migrate) when the shape changes.
 - **UI components:** add primitives with `npx shadcn@latest add <name>`, which generates into `src/components/ui`.
   Class merging uses the `cn` package (`@/lib/utils`), not clsx/tailwind-merge. Use theme tokens
@@ -166,6 +167,13 @@ src/features/<x>/ feature code: components/, hooks/, lib/ local to the feature
   weaker devices). There is one tile level at full resolution: the browser scales it for every zoom. Each tile repeats
   2 px of its neighbours (bleed) and `features/map/lib/seamlessTileLayer.ts` draws them overlapping, so no seams show
   at fractional zoom or in the car view's 3D transform. Cut tiles from full-quality originals, never from WebPs.
+- **GPS navigation** (experimental, off until Settings → Features → GPS navigation, `settingsStore.gpsNavigation`;
+  anything new for it must stay hidden while that is off): routes follow `public/maps/roads.json` (road polylines in map pixels, tagged with the map id; made
+  by `tools/make_road_network.py`). The data's road ends often stop short of (or overshoot) the road they join, so
+  `lib/navigation/roadGraph.ts` bridges small gaps, joins a road drawn twice where its two lines cross, and treats
+  other mid-road crossings (junction or bridge, unknown) as penalised links that a reroute avoids once the car has
+  gone past one; keep that logic pure and tested. Landmark destinations go in `config/landmarks.ts`. See
+  `docs/web.md` (Expanded map and GPS navigation).
 - Season maps (`MAP_CONFIG.seasonUrls`) share the map's `id` and calibration, so they must keep one layout. The
   Auto season comes from `SEASON_SCHEDULE` (weekly, Thursday 14:30 UTC) via the pure `lib/map/season.ts`.
 - Ship calibrations by exporting from the in-app panel and pasting into `DEFAULT_CALIBRATION`. Keep the math pure
@@ -184,7 +192,8 @@ host's player instead. This is the one place the frontend talks to a non-same-or
 
 - **Never commit** `.venv/`, `node_modules/`, `web/dist/`, PyInstaller `build/`, `dist/`, `*.spec`, `.env*`
   (except `web/.env.example`), logs, or personal settings (`.claude/settings.local.json`).
-- **Map images:** only files explicitly whitelisted in `.gitignore` are tracked (`tiles/`, `placeholder.svg`).
+- **Map images:** only files explicitly whitelisted in `.gitignore` are tracked (`tiles/`, `placeholder.svg`,
+  `roads.json`).
   Keep each published file well under 50 MB (GitHub's warning threshold). Large originals stay local and **outside**
   `web/public/`, because Vite copies everything in `public/` into every build and the `.exe`.
 - Line endings are normalised by `.gitattributes` (LF; `.bat`/`.ps1` CRLF).

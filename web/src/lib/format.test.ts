@@ -5,6 +5,7 @@ import {
   boostLabel,
   formatDate,
   formatLapTime,
+  formatRouteDistance,
   mpsToKmh,
   nonNegative,
   powerFromKw,
@@ -77,5 +78,19 @@ describe("engine units", () => {
     expect(boostFromPsi(14.5038, "bar")).toBeCloseTo(1, 3);
     expect(boostFromPsi(14.5038, "kpa")).toBeCloseTo(100, 1);
     expect(boostLabel("kpa")).toBe("kPa");
+  });
+});
+
+describe("formatRouteDistance", () => {
+  it("uses metres below 1 km and km above", () => {
+    expect(formatRouteDistance(0, "kmh")).toBe("0 m");
+    expect(formatRouteDistance(456, "kmh")).toBe("460 m");
+    expect(formatRouteDistance(1000, "kmh")).toBe("1.0 km");
+    expect(formatRouteDistance(12_345, "kmh")).toBe("12.3 km");
+  });
+
+  it("uses feet below 0.1 mi and miles above", () => {
+    expect(formatRouteDistance(100, "mph")).toBe("350 ft");
+    expect(formatRouteDistance(1609.344 * 2.25, "mph")).toBe("2.3 mi");
   });
 });

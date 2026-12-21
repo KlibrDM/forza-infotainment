@@ -15,6 +15,10 @@ export const queryKeys = {
     page: (params: StatsQueryParams) => [...queryKeys.stats.all, "page", params] as const,
     cars: () => [...queryKeys.stats.all, "cars"] as const,
   },
+  map: {
+    all: ["map"] as const,
+    roads: (url: string) => [...queryKeys.map.all, "roads", url] as const,
+  },
   radio: {
     all: ["radio"] as const,
     countries: () => [...queryKeys.radio.all, "countries"] as const,

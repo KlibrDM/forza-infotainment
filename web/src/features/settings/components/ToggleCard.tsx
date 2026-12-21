@@ -5,6 +5,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 type ToggleCardProps = {
   id: string;
   title: string;
+  /** Shown after the title, e.g. an "Experimental" badge. */
+  badge?: ReactNode;
   description: ReactNode;
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
@@ -12,7 +14,7 @@ type ToggleCardProps = {
 };
 
 /** A feature switch: the whole card is the label, so it is one large touch target. */
-export function ToggleCard({ id, title, description, checked, onCheckedChange, children }: ToggleCardProps) {
+export function ToggleCard({ id, title, badge, description, checked, onCheckedChange, children }: ToggleCardProps) {
   return (
     <label htmlFor={id} className="flex cursor-pointer items-start gap-4 rounded-xl bg-muted/40 px-4 py-4 select-none">
       <Checkbox
@@ -22,7 +24,10 @@ export function ToggleCard({ id, title, description, checked, onCheckedChange, c
         className="mt-0.5 size-6 rounded-md [&_svg]:size-4!"
       />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">{title}</p>
+        <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+          {title}
+          {badge}
+        </p>
         <p className="text-xs text-muted-foreground">{description}</p>
         {children}
       </div>

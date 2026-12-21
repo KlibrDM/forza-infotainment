@@ -16,12 +16,18 @@ type UiState = {
    * screen takes the other half. Remembered while screens open and close, and across reloads.
    */
   splitView: boolean;
+  /**
+   * The map expanded over the details panel and any screen (gear rail and dock stay visible), to pick a GPS
+   * destination. Not persisted: it is a brief view, and opening a screen or calibrating closes it.
+   */
+  mapExpanded: boolean;
 
   openScreen: (id: ScreenId) => void;
   toggleScreen: (id: ScreenId) => void;
   closeScreen: () => void;
   setMapMode: (mode: MapMode) => void;
   toggleSplitView: () => void;
+  setMapExpanded: (expanded: boolean) => void;
 };
 
 /** Shell layout state. The open screen and split view are persisted in localStorage so a refresh keeps them. */
@@ -30,13 +36,19 @@ export const useUiStore = create<UiState>()(
     (set) => ({
       ...DEFAULT_SCREEN_LAYOUT,
       mapMode: "normal",
+      mapExpanded: false,
 
-      openScreen: (id) => set({ activeScreen: id }),
-      toggleScreen: (id) => set((s) => ({ activeScreen: s.activeScreen === id ? null : id })),
+      // A screen opened from the dock must not hide under the expanded map, so that closes.
+      openScreen: (id) => set({ activeScreen: id, mapExpanded: false }),
+      // Under the expanded map the open screen can't be seen, so its dock button brings it back instead of closing it.
+      toggleScreen: (id) =>
+        set((s) => ({ activeScreen: s.activeScreen === id && !s.mapExpanded ? null : id, mapExpanded: false })),
       closeScreen: () => set({ activeScreen: null }),
       // Calibration needs the map visible and clickable, so it closes any screen.
-      setMapMode: (mapMode) => set(mapMode === "calibrate" ? { mapMode, activeScreen: null } : { mapMode }),
+      setMapMode: (mapMode) =>
+        set(mapMode === "calibrate" ? { mapMode, activeScreen: null, mapExpanded: false } : { mapMode }),
       toggleSplitView: () => set((s) => ({ splitView: !s.splitView })),
+      setMapExpanded: (mapExpanded) => set({ mapExpanded }),
     }),
     {
       name: "fi.ui",

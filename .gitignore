@@ -26,6 +26,7 @@ web/public/maps/*
 !web/public/maps/README.md
 !web/public/maps/placeholder.svg
 !web/public/maps/tiles/
+!web/public/maps/roads.json
 
 # Local working files (map experiments, third-party data, renders) that are never published
 .internal/

@@ -1,13 +1,15 @@
 import L from "leaflet";
+import type { ReactNode } from "react";
 import { ImageOverlay, MapContainer } from "react-leaflet";
 
-import { MAP_CONFIG } from "@/config/map";
+import { MAP_CONFIG, type ViewZoom } from "@/config/map";
 import { CalibrationLayer } from "@/features/map/components/CalibrationLayer";
 import { CarMarker } from "@/features/map/components/CarMarker";
 import { FollowController } from "@/features/map/components/FollowController";
 import { TileMapLayer } from "@/features/map/components/TileMapLayer";
 import { TrailLayer } from "@/features/map/components/TrailLayer";
 import { ViewZoomController } from "@/features/map/components/ViewZoomController";
+import { RouteLayer } from "@/features/navigation/components/RouteLayer";
 import type { MapProjection } from "@/features/map/hooks/useMapProjection";
 import { IMAGE_BOUNDS, IMAGE_CENTER } from "@/features/map/lib/coords";
 import { cn } from "@/lib/utils";
@@ -24,6 +26,13 @@ type Props = {
   onReady: (map: L.Map) => void;
   /** Called with the url when the image (or every tile in view) failed to load. */
   onImageError: (url: string) => void;
+  /**
+   * The expanded map: its own zoom limits, never follows the car (it is for looking around and picking a GPS
+   * destination, and must not change the dashboard map's follow setting), and shows the route being previewed.
+   */
+  expanded?: { zoom: ViewZoom };
+  /** Extra layers, mounted after the built-in ones. */
+  children?: ReactNode;
 };
 
 /**
@@ -38,9 +47,12 @@ export function LiveMap({
   displayOnly = false,
   onReady,
   onImageError,
+  expanded,
+  children,
 }: Props) {
   const showTrail = useSettingsStore((s) => s.mapShowTrail);
-  const zoom = MAP_CONFIG.zoom[carView ? "car" : "north"];
+  const gpsNavigation = useSettingsStore((s) => s.gpsNavigation);
+  const zoom = expanded?.zoom ?? MAP_CONFIG.zoom[carView ? "car" : "north"];
   const tiles = MAP_CONFIG.tiles;
 
   return (
@@ -71,9 +83,13 @@ export function LiveMap({
       )}
       {showTrail && <TrailLayer projection={projection} />}
       {calibrating && <CalibrationLayer projection={projection} />}
+      {gpsNavigation && !calibrating && <RouteLayer projection={projection} preview={expanded !== undefined} />}
       <CarMarker projection={projection} />
-      <FollowController projection={projection} enabled={!calibrating} locked={carView || displayOnly} />
+      {!expanded && (
+        <FollowController projection={projection} enabled={!calibrating} locked={carView || displayOnly} />
+      )}
       <ViewZoomController zoom={zoom} />
+      {children}
     </MapContainer>
   );
 }

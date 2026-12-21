@@ -8,6 +8,7 @@ import { InfotainmentShell } from "@/components/layout/InfotainmentShell";
 import { LandscapeOverlay } from "@/components/layout/LandscapeOverlay";
 import { DragyTracker } from "@/features/dragy/DragyTracker";
 import { AutoGearbox } from "@/features/gearbox/AutoGearbox";
+import { NavigationEngine } from "@/features/navigation/NavigationEngine";
 import { RadioEngine } from "@/features/radio/RadioEngine";
 import { TelemetryConnection } from "@/features/telemetry/TelemetryConnection";
 import { useWakeLock } from "@/hooks/useWakeLock";
@@ -39,6 +40,7 @@ export function App() {
         <RadioEngine />
         <AutoGearbox />
         <DragyTracker />
+        <NavigationEngine />
         <Routes>
           <Route path={DASHBOARD_PATH} element={<Dashboard />} />
           {/* Clusters fit any screen shape, phones in portrait included, so no landscape overlay here. */}
