@@ -47,6 +47,12 @@ type SettingsState = {
    * expand button, no route or destination pin is shown anywhere and `NavigationEngine` loads no road data.
    */
   gpsNavigation: boolean;
+  /**
+   * Settings → Features (experimental): community map markers (races, PR stunts, discoveries...) on the dashboard map
+   * and the expanded map, with a menu on the map to pick the types. Off by default; while off, no marker, marker menu
+   * or marker button shows and the marker list isn't loaded.
+   */
+  mapMarkers: boolean;
 
   set: <K extends keyof Omit<SettingsState, "set">>(key: K, value: SettingsState[K]) => void;
 };
@@ -70,13 +76,14 @@ export const useSettingsStore = create<SettingsState>()(
       gameControls: false,
       radioOnHost: false,
       gpsNavigation: false,
+      mapMarkers: false,
       set: (key, value) => set({ [key]: value } as Partial<SettingsState>),
     }),
     {
       name: "fi.settings",
       // v2 added mapViewMode, v3 gameControls, v4 radioOnHost, v5 mapSeason, v6 powerUnit / torqueUnit / boostUnit,
-      // v7 gpsNavigation (missing keys fall back to the defaults above)
-      version: 7,
+      // v7 gpsNavigation, v8 mapMarkers (missing keys fall back to the defaults above)
+      version: 8,
       migrate: (persisted) => persisted as SettingsState,
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => {

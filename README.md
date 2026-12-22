@@ -46,6 +46,8 @@ These features are still being worked on and may not always get things right. Th
 
 - **GPS navigation:** open a full-screen map, tap where you want to go and press **Start Navigation**. The route
   follows the roads, shows only the part still ahead, and finds a new way if you take another turn.
+- **Map markers:** races, PR stunts, barn finds, houses, landmarks and more on the map. Choose which kinds show with
+  the markers button on the map, and tap one to see what it is (with GPS navigation on, you can also navigate there).
 
 ## What you need
 
@@ -171,6 +173,8 @@ Found a bug or have an idea? [Open an issue](../../issues). Want to help build i
   [these high-resolution FH6 seasonal maps](https://www.reddit.com/r/ForzaHorizon/comments/1td6qzb/8096x_hires_seasonal_maps_of_fh6_from_the_early/)
   shared on r/ForzaHorizon. The map artwork is **not** covered by the MIT license; any rights in it belong to its
   respective owners. The road lines drawn on the maps, and the road network GPS routes follow, are pulled from [forzagarage.com's world map](https://forzagarage.com/map/).
+  The map markers come from the community-tracked [fh6hub map](https://fh6hub.com/forza-horizon-6-map). The marker icons (`web/public/maps/marker-icons/`)
+  are not covered by the MIT license either; any rights in them belong to their respective owners.
 - Car names come from the community-maintained
   [FH6 car ordinal list](https://gist.github.com/HDR/0659d1717bc61504bf83750628963f4f) by its GitHub author (MIT, see
   `forza_infotainment/data/fh6_car_ordinals.LICENSE.txt`). It is not an official Forza source, so a few cars may be

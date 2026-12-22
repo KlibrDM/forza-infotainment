@@ -1,5 +1,5 @@
 import L from "leaflet";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ImageOverlay, MapContainer } from "react-leaflet";
 
 import { MAP_CONFIG, type ViewZoom } from "@/config/map";
@@ -9,9 +9,11 @@ import { FollowController } from "@/features/map/components/FollowController";
 import { TileMapLayer } from "@/features/map/components/TileMapLayer";
 import { TrailLayer } from "@/features/map/components/TrailLayer";
 import { ViewZoomController } from "@/features/map/components/ViewZoomController";
+import { MarkerLayer } from "@/features/markers/components/MarkerLayer";
 import { RouteLayer } from "@/features/navigation/components/RouteLayer";
 import type { MapProjection } from "@/features/map/hooks/useMapProjection";
 import { IMAGE_BOUNDS, IMAGE_CENTER } from "@/features/map/lib/coords";
+import { lazySvgRenderer } from "@/features/map/lib/lazySvgRenderer";
 import { cn } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settingsStore";
 
@@ -36,6 +38,13 @@ type Props = {
 };
 
 /**
+ * Lines (route, trail) are redrawn only once the view has moved this far (a share of the map's size) past where they
+ * were drawn (see `lazySvgRenderer`). The car view's map box is already several times the screen, so a small share
+ * is plenty there and keeps its SVG from growing even larger.
+ */
+const LINE_PADDING = { north: 0.5, car: 0.1 } as const;
+
+/**
  * Pixel-space map (CRS.Simple) showing the map image: as tiles when `MAP_CONFIG.tiles` is set (only the tiles in view
  * are loaded and drawn), otherwise as a single image.
  */
@@ -52,8 +61,13 @@ export function LiveMap({
 }: Props) {
   const showTrail = useSettingsStore((s) => s.mapShowTrail);
   const gpsNavigation = useSettingsStore((s) => s.gpsNavigation);
+  const mapMarkers = useSettingsStore((s) => s.mapMarkers);
   const zoom = expanded?.zoom ?? MAP_CONFIG.zoom[carView ? "car" : "north"];
   const tiles = MAP_CONFIG.tiles;
+  const padding = LINE_PADDING[carView ? "car" : "north"];
+  // MapContainer reads its options only once, so the renderer is made once and told about view changes.
+  const [renderer] = useState(() => lazySvgRenderer({ padding }));
+  useEffect(() => renderer.setPadding(padding), [renderer, padding]);
 
   return (
     <MapContainer
@@ -61,6 +75,7 @@ export function LiveMap({
         if (map) onReady(map);
       }}
       crs={L.CRS.Simple}
+      renderer={renderer}
       center={IMAGE_CENTER}
       zoom={zoom.initial}
       maxBounds={IMAGE_BOUNDS.pad(0.25)}
@@ -83,6 +98,10 @@ export function LiveMap({
       )}
       {showTrail && <TrailLayer projection={projection} />}
       {calibrating && <CalibrationLayer projection={projection} />}
+      {/* Not on the instrument clusters' small display-only maps. */}
+      {mapMarkers && !calibrating && !displayOnly && (
+        <MarkerLayer projection={projection} navigate={gpsNavigation} />
+      )}
       {gpsNavigation && !calibrating && <RouteLayer projection={projection} preview={expanded !== undefined} />}
       <CarMarker projection={projection} />
       {!expanded && (
@@ -93,3 +112,4 @@ export function LiveMap({
     </MapContainer>
   );
 }
+

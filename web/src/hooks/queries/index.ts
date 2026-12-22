@@ -1,5 +1,6 @@
 export * from "./queryKeys";
 export * from "./useCarQuery";
+export * from "./useMapMarkersQuery";
 export * from "./useRadioCountriesQuery";
 export * from "./useRoadGraphQuery";
 export * from "./useRadioStationsQuery";

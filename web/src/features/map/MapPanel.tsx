@@ -9,6 +9,7 @@ import { MapControls } from "@/features/map/components/MapControls";
 import { MapView } from "@/features/map/components/MapView";
 import { NoDataOverlay } from "@/features/map/components/NoDataOverlay";
 import { SeasonSwitcher } from "@/features/map/components/SeasonSwitcher";
+import { MarkerPanel } from "@/features/markers/components/MarkerPanel";
 import { useMapProjection } from "@/features/map/hooks/useMapProjection";
 import { useMapSeason } from "@/features/map/hooks/useMapSeason";
 import { NavigationBanner } from "@/features/navigation/components/NavigationBanner";
@@ -29,6 +30,9 @@ export function MapPanel() {
   const calibrating = mapMode === "calibrate";
   const feed = useGameFeed();
   const gpsNavigation = useSettingsStore((s) => s.gpsNavigation);
+  const mapMarkers = useSettingsStore((s) => s.mapMarkers);
+  const markerMenuOpen = useUiStore((s) => s.markerMenuOpen);
+  const covered = feed !== "live" && !calibrating;
 
   return (
     <div className="relative h-full w-full bg-map-bg">
@@ -39,7 +43,7 @@ export function MapPanel() {
         onReady={setMap}
         onImageError={setMissingImageUrl}
       />
-      <MapControls map={map} covered={feed !== "live" && !calibrating} />
+      <MapControls map={map} covered={covered} />
       {season.season && <SeasonSwitcher season={season} />}
       {gpsNavigation && !calibrating && projection.result && <NavigationBanner />}
 
@@ -74,10 +78,11 @@ export function MapPanel() {
       )}
 
       {calibrating && <CalibrationPanel projection={projection} />}
+      {mapMarkers && markerMenuOpen && !calibrating && !covered && <MarkerPanel />}
 
       {/* The map stays mounted underneath (zoom, trail and follow survive). Calibration keeps the map visible so
           existing pins can still be reviewed and edited without the game running. */}
-      {feed !== "live" && !calibrating && <NoDataOverlay feed={feed} />}
+      {covered && <NoDataOverlay feed={feed} />}
     </div>
   );
 }

@@ -5,8 +5,11 @@ import {
   Gauge,
   Info,
   Layers,
+  ListChecks,
   MapIcon,
   MapPin,
+  MapPinned,
+  MessageSquareText,
   MonitorSpeaker,
   Mountain,
   Route,
@@ -21,6 +24,7 @@ import { useGearboxStore } from "@/stores/gearboxStore";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useTelemetryStore } from "@/stores/telemetryStore";
+import { useUiStore } from "@/stores/uiStore";
 
 const GAME_CONTROLS: { icon: LucideIcon; title: string; description: string }[] = [
   {
@@ -76,6 +80,24 @@ const GPS_LIMITS: FeatureItem[] = [
   },
 ];
 
+const MARKER_FEATURES: FeatureItem[] = [
+  {
+    icon: MapPinned,
+    title: "Places on the map",
+    description: "Races, PR stunts, barn finds, houses, landmarks and more, each kind with its icon",
+  },
+  {
+    icon: ListChecks,
+    title: "Pick what shows",
+    description: "Use the markers button on the map to show or hide each kind. Mascots and XP boards are hidden at first",
+  },
+  {
+    icon: MessageSquareText,
+    title: "Details",
+    description: "Tap a marker to see what it is. With GPS navigation on, you can drive there from its popup",
+  },
+];
+
 function FeatureList({ items, active }: { items: FeatureItem[]; active: boolean }) {
   return (
     <ul className="mt-3 space-y-2.5">
@@ -107,6 +129,7 @@ export function FeatureSettings() {
   const gameControls = useSettingsStore((s) => s.gameControls);
   const radioOnHost = useSettingsStore((s) => s.radioOnHost);
   const gpsNavigation = useSettingsStore((s) => s.gpsNavigation);
+  const mapMarkers = useSettingsStore((s) => s.mapMarkers);
   const set = useSettingsStore((s) => s.set);
   const keyRelay = useTelemetryStore((s) => s.status?.input?.keyRelay);
   // false on a headless host; undefined before the first status, or on a host older than this feature.
@@ -125,6 +148,11 @@ export function FeatureSettings() {
       useNavigationStore.getState().stop();
       useNavigationStore.getState().clearSelection();
     }
+  };
+
+  const setMapMarkers = (on: boolean) => {
+    set("mapMarkers", on);
+    if (!on) useUiStore.getState().setMarkerMenuOpen(false);
   };
 
   return (
@@ -189,6 +217,31 @@ export function FeatureSettings() {
             always right:
           </p>
           <FeatureList items={GPS_LIMITS} active={false} />
+        </div>
+      </ToggleCard>
+
+      <ToggleCard
+        id="map-markers"
+        title="Map markers"
+        badge={
+          <Badge variant="outline" className="border-warning/40 bg-warning/10 text-warning">
+            <FlaskConical aria-hidden /> Experimental
+          </Badge>
+        }
+        description="Shows places to find and things to do on the map, so you can head for them while you drive."
+        checked={mapMarkers}
+        onCheckedChange={setMapMarkers}
+      >
+        <FeatureList items={MARKER_FEATURES} active={mapMarkers} />
+        <div className="mt-4 rounded-xl bg-background/60 px-4 py-3">
+          <p className="flex items-center gap-2 text-sm font-medium">
+            <Info aria-hidden className="size-4 shrink-0 text-warning" />
+            Good to know
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            The places come from a community-made map, not from the game itself. Some may be missing, out of date or a
+            little off.
+          </p>
         </div>
       </ToggleCard>
     </div>

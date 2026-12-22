@@ -21,6 +21,11 @@ type UiState = {
    * destination. Not persisted: it is a brief view, and opening a screen or calibrating closes it.
    */
   mapExpanded: boolean;
+  /**
+   * The map marker menu (which marker types show), on the dashboard map or the expanded one. Not persisted; closed by
+   * calibrating and by expanding or closing the expanded map, so it never stays open behind another map.
+   */
+  markerMenuOpen: boolean;
 
   openScreen: (id: ScreenId) => void;
   toggleScreen: (id: ScreenId) => void;
@@ -28,6 +33,7 @@ type UiState = {
   setMapMode: (mode: MapMode) => void;
   toggleSplitView: () => void;
   setMapExpanded: (expanded: boolean) => void;
+  setMarkerMenuOpen: (open: boolean) => void;
 };
 
 /** Shell layout state. The open screen and split view are persisted in localStorage so a refresh keeps them. */
@@ -37,6 +43,7 @@ export const useUiStore = create<UiState>()(
       ...DEFAULT_SCREEN_LAYOUT,
       mapMode: "normal",
       mapExpanded: false,
+      markerMenuOpen: false,
 
       // A screen opened from the dock must not hide under the expanded map, so that closes.
       openScreen: (id) => set({ activeScreen: id, mapExpanded: false }),
@@ -46,9 +53,14 @@ export const useUiStore = create<UiState>()(
       closeScreen: () => set({ activeScreen: null }),
       // Calibration needs the map visible and clickable, so it closes any screen.
       setMapMode: (mapMode) =>
-        set(mapMode === "calibrate" ? { mapMode, activeScreen: null, mapExpanded: false } : { mapMode }),
+        set(
+          mapMode === "calibrate"
+            ? { mapMode, activeScreen: null, mapExpanded: false, markerMenuOpen: false }
+            : { mapMode },
+        ),
       toggleSplitView: () => set((s) => ({ splitView: !s.splitView })),
-      setMapExpanded: (mapExpanded) => set({ mapExpanded }),
+      setMapExpanded: (mapExpanded) => set({ mapExpanded, markerMenuOpen: false }),
+      setMarkerMenuOpen: (markerMenuOpen) => set({ markerMenuOpen }),
     }),
     {
       name: "fi.ui",

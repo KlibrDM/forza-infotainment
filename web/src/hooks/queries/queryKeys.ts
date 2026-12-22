@@ -18,6 +18,7 @@ export const queryKeys = {
   map: {
     all: ["map"] as const,
     roads: (url: string) => [...queryKeys.map.all, "roads", url] as const,
+    markers: (url: string) => [...queryKeys.map.all, "markers", url] as const,
   },
   radio: {
     all: ["radio"] as const,

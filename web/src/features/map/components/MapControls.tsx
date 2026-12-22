@@ -1,5 +1,5 @@
 import type L from "leaflet";
-import { Compass, Crosshair, LocateFixed, MapIcon, Navigation, Minus, Plus, Route } from "lucide-react";
+import { Compass, Crosshair, LocateFixed, MapIcon, MapPinned, Navigation, Minus, Plus, Route } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -40,6 +40,22 @@ export function ControlButton({
   );
 }
 
+/** Opens and closes the map marker menu (Settings → Features → Map markers); nothing while that is off. */
+export function MarkerMenuButton() {
+  const enabled = useSettingsStore((s) => s.mapMarkers);
+  const open = useUiStore((s) => s.markerMenuOpen);
+  const setOpen = useUiStore((s) => s.setMarkerMenuOpen);
+  if (!enabled) return null;
+  return (
+    <ControlButton label={open ? "Close map markers" : "Map markers"} active={open} onClick={() => setOpen(!open)}>
+      <MapPinned />
+    </ControlButton>
+  );
+}
+
+/** Moves the map buttons left of a side panel (calibration, map markers) instead of under it. */
+export const BESIDE_PANEL = "right-[calc(min(360px,100%-1rem)+1.25rem)]";
+
 /**
  * Floating map buttons (top-right). While the map is `covered` (no live data) only the expand button shows, above
  * the cover, so destinations can still be picked with the game paused.
@@ -53,6 +69,8 @@ export function MapControls({ map, covered = false }: { map: L.Map | null; cover
   const setMapMode = useUiStore((s) => s.setMapMode);
   const setMapExpanded = useUiStore((s) => s.setMapExpanded);
   const gpsNavigation = useSettingsStore((s) => s.gpsNavigation);
+  const markerMenuOpen = useUiStore((s) => s.markerMenuOpen);
+  const mapMarkers = useSettingsStore((s) => s.mapMarkers);
   const calibrating = mapMode === "calibrate";
   const carView = viewMode === "car";
   // The expanded map is part of GPS navigation (Settings → Features).
@@ -68,7 +86,7 @@ export function MapControls({ map, covered = false }: { map: L.Map | null; cover
     <div
       className={cn(
         "absolute top-3 z-[1000] flex flex-col gap-2 transition-[right]",
-        calibrating ? "right-[calc(min(360px,100%-1rem)+1.25rem)]" : "right-3",
+        calibrating || (markerMenuOpen && mapMarkers) ? BESIDE_PANEL : "right-3",
       )}
     >
       {expandButton}
@@ -95,6 +113,7 @@ export function MapControls({ map, covered = false }: { map: L.Map | null; cover
       <ControlButton label="Zoom out" onClick={() => map?.zoomOut()}>
         <Minus />
       </ControlButton>
+      {!calibrating && <MarkerMenuButton />}
       <ControlButton label={trail ? "Hide trail" : "Show trail"} active={trail} onClick={() => setSetting("mapShowTrail", !trail)}>
         <Route />
       </ControlButton>

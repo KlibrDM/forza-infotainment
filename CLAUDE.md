@@ -142,7 +142,7 @@ src/features/<x>/ feature code: components/, hooks/, lib/ local to the feature
 - **Screens** are registered in `features/screens/registry.ts` (lazy-loaded) with an id from `screenIds.ts` and a
   `coverage`: `"map"` (over the map) or `"map-and-details"` (Settings). The gear rail and dock always stay visible.
   Dock entries are data in `features/menu/menuItems.ts` (`type: "screen"` or `type: "action"`).
-- **Persisted stores** (`settings`, `radio`, `map-calibration`, `gearbox`, `keybinds`, `ui`, `live-chart`, `navigation`) use `persist` with a `name` (`fi.*`), a `version`,
+- **Persisted stores** (`settings`, `radio`, `map-calibration`, `gearbox`, `keybinds`, `ui`, `live-chart`, `navigation`, `map-markers`) use `persist` with a `name` (`fi.*`), a `version`,
   and `partialize`. Never persist functions or play state. Bump `version` (and migrate) when the shape changes.
 - **UI components:** add primitives with `npx shadcn@latest add <name>`, which generates into `src/components/ui`.
   Class merging uses the `cn` package (`@/lib/utils`), not clsx/tailwind-merge. Use theme tokens
@@ -174,6 +174,21 @@ src/features/<x>/ feature code: components/, hooks/, lib/ local to the feature
   other mid-road crossings (junction or bridge, unknown) as penalised links that a reroute avoids once the car has
   gone past one; keep that logic pure and tested. Landmark destinations go in `config/landmarks.ts`. See
   `docs/web.md` (Expanded map and GPS navigation).
+- **Map markers** (experimental, off until Settings → Features → Map markers, `settingsStore.mapMarkers`; anything new
+  for them must stay hidden while that is off): `public/maps/markers.json`, converted from fh6hub's marker list by
+  a local script outside the repo. Markers are on fh6hub's own map image; the file's `toWorld` takes them to world
+  X / Z, and they reach this map through the active calibration like the car (`lib/markers/`). Each `markerType` needs
+  its own colour and lucide icon in `config/markers.ts`, and may have a 48 px PNG icon
+  (`public/maps/marker-icons/<markerType>.png`, its `image`; a test checks the file exists). In the car view, markers that must look as on the north-up map are
+  drawn flat over the tilted map with `CarViewOverlay` (only those on screen, moved by transform), never inside it with
+  per-frame CSS variables: restyling hundreds of markers every frame made the car view crawl. See `docs/web.md` (Map
+  markers).
+- **Per-frame cost (phones and tablets):** the map moves on every frame while following the car, so code that
+  reacts to map moves or new packets must do almost nothing then. Lines go through `lazySvgRenderer` (redraws only
+  when the view leaves the drawn area; don't pass Leaflet's own renderer); don't change a line's points or
+  `pathOptions` every frame (memoise, throttle or step them); keep only markers near the view on the map; never set
+  inherited CSS variables on the map per frame; never select per-packet values (`lastPacketAt`, `seq`, the whole
+  packet) in components that wrap the map. See `docs/web.md` (Smooth on slow devices).
 - Season maps (`MAP_CONFIG.seasonUrls`) share the map's `id` and calibration, so they must keep one layout. The
   Auto season comes from `SEASON_SCHEDULE` (weekly, Thursday 14:30 UTC) via the pure `lib/map/season.ts`.
 - Ship calibrations by exporting from the in-app panel and pasting into `DEFAULT_CALIBRATION`. Keep the math pure
@@ -193,7 +208,7 @@ host's player instead. This is the one place the frontend talks to a non-same-or
 - **Never commit** `.venv/`, `node_modules/`, `web/dist/`, PyInstaller `build/`, `dist/`, `*.spec`, `.env*`
   (except `web/.env.example`), logs, or personal settings (`.claude/settings.local.json`).
 - **Map images:** only files explicitly whitelisted in `.gitignore` are tracked (`tiles/`, `placeholder.svg`,
-  `roads.json`).
+  `roads.json`, `markers.json`, `marker-icons/`).
   Keep each published file well under 50 MB (GitHub's warning threshold). Large originals stay local and **outside**
   `web/public/`, because Vite copies everything in `public/` into every build and the `.exe`.
 - Line endings are normalised by `.gitattributes` (LF; `.bat`/`.ps1` CRLF).
@@ -201,7 +216,7 @@ host's player instead. This is the one place the frontend talks to a non-same-or
 - Versions are kept in sync in `pyproject.toml`, `forza_infotainment/__init__.py`, `web/package.json` and
   `web/package-lock.json`. Change them only with `tools/release.py` (it opens a release PR; merging it makes the
   Release workflow build and publish `vX.Y.Z`). A new file holding the version goes in its `VERSION_FILES`.
-- License: MIT for code. The map artwork is not covered (see README).
+- License: MIT for code. The map artwork and the marker icons are not covered (see README).
 
 ## Working style for contributors
 

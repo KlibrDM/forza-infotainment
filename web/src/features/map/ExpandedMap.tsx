@@ -5,13 +5,15 @@ import { useMap } from "react-leaflet";
 
 import { MAP_CONFIG } from "@/config/map";
 import { LiveMap } from "@/features/map/components/LiveMap";
-import { ControlButton } from "@/features/map/components/MapControls";
+import { BESIDE_PANEL, ControlButton, MarkerMenuButton } from "@/features/map/components/MapControls";
 import { useMapProjection, type MapProjection } from "@/features/map/hooks/useMapProjection";
 import { useMapSeason } from "@/features/map/hooks/useMapSeason";
 import { imageToLatLng } from "@/features/map/lib/coords";
+import { MarkerPanel } from "@/features/markers/components/MarkerPanel";
 import { DestinationPicker } from "@/features/navigation/components/DestinationPicker";
 import { NavigationCard } from "@/features/navigation/components/NavigationCard";
 import { selectRouteTarget, useNavigationStore } from "@/stores/navigationStore";
+import { cn } from "@/lib/utils";
 import { useTelemetryStore } from "@/stores/telemetryStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useUiStore } from "@/stores/uiStore";
@@ -67,6 +69,9 @@ function ExpandedMapView() {
   const projection = useMapProjection();
   const season = useMapSeason();
   const [map, setMap] = useState<L.Map | null>(null);
+  const mapMarkers = useSettingsStore((s) => s.mapMarkers);
+  const markerMenu = useUiStore((s) => s.markerMenuOpen);
+  const markerMenuOpen = markerMenu && mapMarkers;
   const close = () => setMapExpanded(false);
 
   useEffect(() => {
@@ -99,7 +104,7 @@ function ExpandedMapView() {
         <InitialView projection={projection} />
       </LiveMap>
 
-      <div className="absolute top-3 right-3 z-[1000] flex flex-col gap-2">
+      <div className={cn("absolute top-3 z-[1000] flex flex-col gap-2 transition-[right]", markerMenuOpen ? BESIDE_PANEL : "right-3")}>
         <ControlButton label="Close map" onClick={close}>
           <X />
         </ControlButton>
@@ -118,7 +123,9 @@ function ExpandedMapView() {
         >
           <LocateFixed />
         </ControlButton>
+        <MarkerMenuButton />
       </div>
+      {markerMenuOpen && <MarkerPanel />}
 
       <div className="pointer-events-none absolute inset-x-0 bottom-3 z-[1000] flex justify-center px-3">
         <NavigationCard onStart={close} />

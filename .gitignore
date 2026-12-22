@@ -27,6 +27,8 @@ web/public/maps/*
 !web/public/maps/placeholder.svg
 !web/public/maps/tiles/
 !web/public/maps/roads.json
+!web/public/maps/markers.json
+!web/public/maps/marker-icons/
 
 # Local working files (map experiments, third-party data, renders) that are never published
 .internal/
