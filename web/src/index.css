@@ -185,6 +185,14 @@
 [data-car-view] .leaflet-container {
   touch-action: none;
 }
+/*
+ * leaflet.css (not in a layer, so it beats `@layer components`) gives images in the marker pane `width: auto`, which
+ * would draw the map markers' 48 px icons at full size: they fill their 30 px square (`.map-marker`).
+ */
+.leaflet-container .leaflet-marker-pane .map-marker img {
+  width: 100%;
+  height: 100%;
+}
 
 @layer components {
   /* Gear rail background: a fine grid of dots (works with any bg-* colour underneath). */
@@ -213,6 +221,45 @@
    */
   [data-car-view] .car-marker {
     transform: rotate(var(--map-heading, 0deg)) scale(var(--marker-scale, 1));
+  }
+  /*
+   * Community map markers (MarkerLayer, MarkerBadge): a 44 px touch target around a small white rounded square holding
+   * the type's image (48 px PNGs with their own white background) or its lucide icon in the type's colour.
+   */
+  .map-marker-hit {
+    display: flex;
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+  }
+  .map-marker {
+    display: flex;
+    width: 30px;
+    height: 30px;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border: 1px solid rgb(0 0 0 / 0.2);
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+  }
+  /* The marker whose popup is open. */
+  .map-marker-selected {
+    transform: scale(1.3);
+    box-shadow:
+      0 0 0 3px rgb(255 255 255 / 0.55),
+      0 2px 6px rgb(0 0 0 / 0.6);
+  }
+  .map-marker img {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .map-marker svg {
+    width: 18px;
+    height: 18px;
   }
 }
 /* Countdown bars (Dragy save / reset): fills left to right; started part-way with a negative animation-delay. */

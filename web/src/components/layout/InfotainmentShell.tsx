@@ -1,5 +1,6 @@
 import { Dock } from "@/components/layout/Dock";
 import { GearRail } from "@/components/layout/GearRail";
+import { ExpandedMap } from "@/features/map/ExpandedMap";
 import { MapPanel } from "@/features/map/MapPanel";
 import { ScreenHost } from "@/features/screens/ScreenHost";
 import { VehiclePanel } from "@/features/vehicle/VehiclePanel";
@@ -17,7 +18,8 @@ import { VehiclePanel } from "@/features/vehicle/VehiclePanel";
  *  └────┴──────────────────────────────────────────────┘
  *
  * Screens are absolutely positioned over the map (or map + details) so the map,
- * the gear rail, the dock and the radio keep running underneath.
+ * the gear rail, the dock and the radio keep running underneath. The expanded map (GPS destinations) covers the
+ * details, the map and any screen, again leaving the gear rail and dock usable.
  */
 export function InfotainmentShell() {
   return (
@@ -42,6 +44,9 @@ export function InfotainmentShell() {
           <section aria-label="Map" className="relative min-w-0 flex-1 overflow-hidden rounded-2xl shadow-lg">
             <MapPanel />
           </section>
+          {/* Over the details, the map and any screen (z 1200); absolutely placed, so ScreenHost stays the last
+              child in the flow for split view. */}
+          <ExpandedMap />
           <ScreenHost />
         </main>
         <Dock />

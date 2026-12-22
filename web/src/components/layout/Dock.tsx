@@ -44,6 +44,7 @@ export function Dock() {
   const toggleScreen = useUiStore((s) => s.toggleScreen);
   const closeScreen = useUiStore((s) => s.closeScreen);
   const setMapMode = useUiStore((s) => s.setMapMode);
+  const setMapExpanded = useUiStore((s) => s.setMapExpanded);
   const setSetting = useSettingsStore((s) => s.set);
 
   const handle = (item: MenuItem) => {
@@ -54,7 +55,9 @@ export function Dock() {
     }
     switch (item.action) {
       case "navigate":
+        // Back to the dashboard map, following the car.
         closeScreen();
+        setMapExpanded(false);
         setSetting("mapFollowCar", true);
         break;
     }

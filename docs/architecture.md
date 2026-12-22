@@ -50,8 +50,8 @@ The screen is where features live; the host provides what a browser can't do on 
 - Services that time events between samples (the Dragy timer) also get every packet through `onTelemetryPacket`,
   because animation frames stop in background tabs.
 - Server state (car names, records, host status) goes through TanStack Query.
-- Long-lived services (`TelemetryConnection`, `RadioEngine`, `AutoGearbox`, `DragyTracker`) mount at the app root, so
-  opening or closing screens never stops the radio or the gearbox.
+- Long-lived services (`TelemetryConnection`, `RadioEngine`, `AutoGearbox`, `DragyTracker`, `NavigationEngine`) mount
+  at the app root, so opening or closing screens never stops the radio, the gearbox or a GPS route.
 - The app has two kinds of page (react-router, `web/src/app/routes.ts`): the dashboard (`/`) and full-screen instrument
   clusters (`/cluster/<id>`). Changing page unmounts the dashboard, map included, but never the root services. The host
   serves the app for any path without a file extension, so a page survives a reload.

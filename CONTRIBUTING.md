@@ -125,11 +125,13 @@ CI (`.github/workflows/ci.yml`) runs the same checks on every push and pull requ
 
 ### Map images
 
-Only map files whitelisted in `.gitignore` are tracked (the season map tiles in `tiles/`, and `placeholder.svg`). Keep
-large originals outside `web/public/`, because Vite copies everything there into every build and the `.exe`. The tiles
-are cut with `tools/make_map_tiles.py` (needs Pillow, in `requirements-dev.txt`) from the full-quality originals.
-Re-encoding a map is fine only at the same pixel size, or its calibration breaks. To add or calibrate a map, see
-[docs/web.md](docs/web.md#adding-your-map) and [web/public/maps/README.md](web/public/maps/README.md).
+Only map files whitelisted in `.gitignore` are tracked (the season map tiles in `tiles/`, `placeholder.svg`, and the
+GPS road network `roads.json`, made with `tools/make_road_network.py`, the map markers `markers.json` and their icons
+in `marker-icons/`). Keep large originals outside `web/public/`, because Vite copies everything there into every build
+and the `.exe`. The tiles are cut with `tools/make_map_tiles.py` (needs Pillow, in `requirements-dev.txt`) from the
+full-quality originals. Re-encoding a map is fine only at the same pixel size, or its calibration breaks. To add or
+calibrate a map, see [docs/web.md](docs/web.md#adding-your-map) and
+[web/public/maps/README.md](web/public/maps/README.md).
 
 ## Building the Windows app
 

@@ -1,21 +1,16 @@
 import type { ReactNode } from "react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { MapProjection } from "@/features/map/hooks/useMapProjection";
+import {
+  BOX_PER_HEIGHT,
+  CAR_ANCHOR_Y,
+  PERSPECTIVE_PER_HEIGHT,
+  TILT_DEG,
+} from "@/features/map/lib/carView";
+import { CarViewContext, type CarViewHandle } from "@/features/map/lib/carViewContext";
 import { unwrapAngle } from "@/features/map/lib/heading";
 import { useTelemetryStore } from "@/stores/telemetryStore";
-
-/** Car sits this far down the viewport (0 = top, 1 = bottom), leaving more road visible ahead. */
-const CAR_ANCHOR_Y = 0.72;
-const TILT_DEG = 45;
-/** Perspective distance as a multiple of the viewport height. */
-const PERSPECTIVE_PER_HEIGHT = 1.25;
-/**
- * Side of the square map box, as a multiple of the viewport height. Under a 45° tilt the top of the screen sees
- * roughly 2P (= 2.5 × height) of map ahead of the car, and the box is rotated around the car, so it must reach
- * that far in every direction. 6.5 leaves a margin. A smaller box shows up as a hard square edge inside the map.
- */
-const BOX_PER_HEIGHT = 6.5;
 
 type Props = {
   /** Car-centric view: heading-up, car near the bottom, map tilted. */
@@ -27,46 +22,74 @@ type Props = {
 /**
  * Wraps the Leaflet map. When active, the (oversized) map is rotated around the car so the car always
  * points up, then tilted in perspective. Leaflet keeps the car at the centre of its container (FollowController),
- * and this wrapper places that centre at `CAR_ANCHOR_Y` of the viewport. The rotation is also published as
- * `--map-heading` (with `data-car-view`), which the car marker's CSS uses to turn by exactly the same angle in the same
+ * and this wrapper places that centre at `CAR_ANCHOR_Y` of the viewport. The rotation is also given to the car marker as
+ * `--map-heading` (with `data-car-view` on the rotor), which its CSS uses to turn by exactly the same angle in the same
  * style update, so the marker always faces up, even when the screen lags (see `.car-marker` in index.css).
+ *
+ * It also gives the map a `CarViewContext`, so markers that must look as on the north-up map are drawn flat over the
+ * tilted map (`CarViewOverlay`), told after each turn of the map where to go.
  */
 export function CarCentricFrame({ active, projection, children }: Props) {
   const rotorRef = useRef<HTMLDivElement>(null);
   const angleRef = useRef(0);
-  const outerRef = useRef<HTMLDivElement>(null);
+  const [frame, setFrame] = useState<HTMLDivElement | null>(null);
   const [height, setHeight] = useState(800);
+  const sizeRef = useRef({ width: 0, height: 800 });
+  const listeners = useRef(new Set<() => void>());
   const yaw = useTelemetryStore((s) => s.packet?.yaw);
 
   // Measure before the first paint so the box isn't drawn at the fallback height and then jump.
   useLayoutEffect(() => {
-    const outer = outerRef.current;
-    if (!outer) return;
-    setHeight(outer.clientHeight || 800);
-    const observer = new ResizeObserver(() => setHeight(outer.clientHeight || 800));
-    observer.observe(outer);
+    if (!frame) return;
+    const measure = () => {
+      sizeRef.current = { width: frame.clientWidth, height: frame.clientHeight || 800 };
+      setHeight(sizeRef.current.height);
+      for (const listener of listeners.current) listener();
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(frame);
     return () => observer.disconnect();
-  }, []);
+  }, [frame]);
 
   useEffect(() => {
     const rotor = rotorRef.current;
     if (!rotor) return;
+    // Set on the car marker itself, not on the rotor: a custom property is inherited, so setting it on the rotor made
+    // the browser restyle everything in the map (every tile, line and marker) on every frame.
+    const carMarker = rotor.querySelector<HTMLElement>(".car-marker");
     if (!active) {
       rotor.style.transform = "";
-      rotor.style.removeProperty("--map-heading");
+      carMarker?.style.removeProperty("--map-heading");
       return;
     }
     const heading = yaw === undefined ? angleRef.current : projection.heading(yaw);
     angleRef.current = unwrapAngle(angleRef.current, heading);
     rotor.style.transform = `rotateX(${TILT_DEG}deg) rotate(${-angleRef.current}deg)`;
-    rotor.style.setProperty("--map-heading", `${angleRef.current}deg`);
+    carMarker?.style.setProperty("--map-heading", `${angleRef.current}deg`);
+    // After the map's own effects (children run first), so overlays see this frame's centre and turn.
+    for (const listener of listeners.current) listener();
   }, [active, yaw, projection]);
+
+  const handle = useMemo<CarViewHandle>(
+    () => ({
+      active,
+      frame,
+      headingDeg: () => angleRef.current,
+      size: () => sizeRef.current,
+      subscribe: (listener) => {
+        listeners.current.add(listener);
+        return () => listeners.current.delete(listener);
+      },
+    }),
+    [active, frame],
+  );
 
   const box = Math.round(BOX_PER_HEIGHT * height);
 
   return (
     <div
-      ref={outerRef}
+      ref={setFrame}
       className="absolute inset-0 overflow-hidden"
       style={active ? { perspective: `${PERSPECTIVE_PER_HEIGHT * height}px`, perspectiveOrigin: `50% ${CAR_ANCHOR_Y * 100}%` } : undefined}
     >
@@ -88,7 +111,7 @@ export function CarCentricFrame({ active, projection, children }: Props) {
             : { inset: 0 }
         }
       >
-        {children}
+        <CarViewContext.Provider value={handle}>{children}</CarViewContext.Provider>
       </div>
     </div>
   );

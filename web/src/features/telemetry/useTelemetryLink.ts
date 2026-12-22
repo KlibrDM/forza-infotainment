@@ -12,8 +12,10 @@ export type TelemetryLink =
 export function useTelemetryLink(): TelemetryLink {
   const connection = useTelemetryStore((s) => s.connection);
   const udpRunning = useTelemetryStore((s) => s.status?.udp.running ?? true);
-  const lastPacketAt = useTelemetryStore((s) => s.lastPacketAt);
   const [now, setNow] = useState(() => Date.now());
+  // A yes/no, not the packet time itself: `lastPacketAt` changes with every packet, and selecting it re-rendered every
+  // user of this hook (the whole map panel among them) on every frame.
+  const fresh = useTelemetryStore((s) => s.lastPacketAt !== null && now - s.lastPacketAt <= STALE_AFTER_MS);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 500);
@@ -22,7 +24,7 @@ export function useTelemetryLink(): TelemetryLink {
 
   if (connection !== "open") return "offline";
   if (!udpRunning) return "no-listener";
-  if (lastPacketAt === null || now - lastPacketAt > STALE_AFTER_MS) return "waiting";
+  if (!fresh) return "waiting";
   return "live";
 }
 

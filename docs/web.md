@@ -63,6 +63,16 @@ when the host reports it can't press keys.
 device). While on, the radio makes no sound on this device; see [Radio](#radio). The page warns when the host reports it
 can't play audio (`status.audio.hostRadio`, false on a `--headless` host).
 
+**GPS navigation (Settings → Features, experimental):** `settingsStore.gpsNavigation` (`fi.settings` v7, default off,
+per device). While off, the map has no expand button, no route, destination pin or distance banner shows on any map,
+and `NavigationEngine` loads no road data. Turning it off ends the navigation and drops a picked destination, so
+turning it on again starts clean. The card lists the known limits (bridges that look like crossroads, dirt tracks that
+count as roads); see **Expanded map and GPS navigation** below.
+
+**Map markers (Settings → Features, experimental):** `settingsStore.mapMarkers` (`fi.settings` v8, default off, per
+device). While off, no marker, markers button or marker menu shows and the marker list isn't loaded. See **Map
+markers** below.
+
 **Gear rail:** a dot-matrix strip (`.dot-matrix` in `index.css`) with the AUTO toggle on top and, right below it, a drag
 selector (`features/gearbox/components/GearSelector.tsx`, built on `@dnd-kit/core`). The knob shows the current gear and
 sits in the **[D]** slot for drive gears, the **[R]** slot for reverse and the middle for neutral ("P" with no game data).
@@ -277,7 +287,7 @@ double-tap zoom (they zoom around the finger or cursor and would move the car of
 zoom; use the compass button to go back. The
 choice is remembered, and calibration always uses the north-up view. Implemented in
 `features/map/components/CarCentricFrame.tsx` (CSS transforms; tilt/anchor constants at the top of the file). The
-car marker turns by the map's own angle (`--map-heading`, set in the same style update), so it always points straight
+car marker turns by the map's own angle (`--map-heading`, set on the marker in the same style update), so it always points straight
 up, even when the screen lags. The marker has no CSS transition: one restarted every frame made it flicker on slow
 devices.
 
@@ -298,6 +308,29 @@ struggle with, especially in the tilted car view. `features/map/components/TileM
 - **Missing tiles:** if no tile in view loads, the map shows a "Map tiles not found" notice.
 - Tiles appear without Leaflet's fade-in (`fadeAnimation={false}`), as the single image did.
 
+**Smooth on slow devices:** while following the car, the map moves on every frame, so anything that reacts to map
+moves or to new packets must do almost nothing per frame. Phones and slower tablets lagged and flickered until these
+were in place (measured in the browser while driving the simulator in the car view with markers and a route: per-frame
+main-thread work fell from about 4.9 ms to 1.5 ms on a desktop, which slow devices multiply several times; the SVG
+repaints went from every frame to every few seconds):
+- **Lines** (route, trail, connectors) use `features/map/lib/lazySvgRenderer.ts`. Leaflet's own SVG renderer gives its
+  SVG a new viewBox and rewrites every path on every `moveend`, which repainted the whole SVG on every frame (in the
+  car view an SVG thousands of pixels across). This one redraws only when the view leaves the area it drew (the view
+  plus a padding: half the view north-up, a tenth of the car view's already oversized box) or the zoom changes; in
+  between, the SVG simply moves with the map. A line whose points change still redraws as usual.
+- **Fewer line changes:** the trail redraws at most 4 times a second and projects each point once
+  (`TrailLayer.tsx`); the dashed car-to-route connector follows the car in 2 m steps; the route itself changes 5 times
+  a second (`NavigationEngine`).
+- **Markers:** north-up, only the markers in and around the view (half a view beyond each edge) are on the map
+  (`useInView` in `MarkerLayer.tsx`), instead of all ~500, each of which was its own element and GPU layer. In the car
+  view, `CarViewOverlay` writes a marker's transform only when it changed, and its z-index only when the markers'
+  order down the screen changes (writing a z-index every frame made the browser redo the stacking every frame).
+- **No inherited per-frame CSS variables:** the car view's `--map-heading` is set on the car marker itself, not on
+  the rotated map, which made the browser restyle every tile and line in it on every frame.
+- **No per-packet renders of big trees:** `useTelemetryLink` selects whether data is fresh (a yes/no), not the time of
+  the last packet, which changed with every packet and re-rendered every user of the hook, the whole map panel among
+  them, on every frame. Select only what a component shows.
+
 **Seasons** (top-left buttons on the map): **Auto** (the default) or a pinned **spring / summer / autumn / winter**
 map. Auto follows the game's weekly rotation: a new season every Thursday at 14:30 UTC, in the order spring → summer →
 autumn → winter → spring. The rotation is `SEASON_SCHEDULE` in `config/map.ts`, anchored on a known change (autumn
@@ -307,6 +340,124 @@ showing is tinted; the button's tooltip says when the next change happens (local
 `features/map/hooks/useMapSeason.ts` re-checks at least once a minute and wakes exactly at the change, so a device
 that slept or had its clock changed catches up. All season images share the map's `id` and calibration; the choice
 (`settingsStore.mapSeason`) is remembered per device. Maps without `seasonUrls` (the placeholder) hide the buttons.
+
+**Expanded map and GPS navigation** (experimental, only with Settings → Features → GPS navigation on): the expand
+button (top of the map's buttons) opens the map in full view, over the details panel and any screen (split or not),
+while the gear rail and dock stay visible and usable
+(`features/map/ExpandedMap.tsx`, `uiStore.mapExpanded`, not persisted). It is always north-up, pans and zooms freely
+(its own limits, `MAP_CONFIG.expandedZoom`), never follows the car and doesn't touch the dashboard map's follow setting.
+It closes with the X in its top-right corner, Escape, the dock's Navigation button, opening any dock screen (that
+screen then shows; the dock button of the screen already open brings it back instead of closing it) or calibration.
+While the dashboard map is covered by the "no data" screen, only its expand button stays above the cover, so a
+destination can be picked with the game paused.
+- **Picking a destination:** tap the map to drop a pin (Leaflet only reports a tap that didn't pan the map), use a
+  map marker's **Navigate here** (with Map markers on, see below; it starts the navigation at once), or tap a
+  landmark (`config/landmarks.ts`, in map image pixels; empty for now: entries added there show up as markers and work
+  the same way). The bottom card shows the route's length by road and **Start Navigation**, which starts the
+  navigation and closes the map. Closing the map any other way drops a destination that wasn't started.
+- **While navigating:** the dashboard map, the expanded map and the cluster maps show the route still ahead of the car
+  (driven parts disappear), with a dashed line from the car when it is off the road and from the end of the road to a
+  pin dropped off it. In the car view the pin looks as it does on the north-up map (drawn over the tilted map,
+  see **Markers in the car view** below). The dashboard map shows the distance left (bottom-left) with a button to end the navigation.
+  Leaving the route for 2 s (35 m sideways) finds a new route from where the car is; arriving within 30 m of the
+  route's end ends the navigation with a toast. The destination is remembered across reloads (`navigationStore`,
+  `fi.navigation`).
+- **Engine:** the headless `features/navigation/NavigationEngine.tsx` (mounted in `App.tsx`) finds and tracks the
+  route for the destination being picked or navigated to, at most every 200 ms of telemetry, and publishes the part
+  ahead to `navigationStore`. It needs a calibrated map and the car's position (`isRaceOn`); a route found keeps
+  showing while the game is paused.
+- **Road network:** `public/maps/roads.json` (`MAP_CONFIG.roadsUrl`), the polylines of the road lines drawn on the
+  map tiles in the map's pixels, made by `tools/make_road_network.py` (delta-encoded, half-pixel steps, about 230 KB).
+  It is loaded and turned into a graph (`useRoadGraphQuery`, about 60 ms) the first time a destination is set.
+- **Routing** (`lib/navigation/`, pure, with tests): `roadGraph.ts` builds the graph and `findRoute.ts` runs A* from
+  the road point nearest the car to the road point nearest the destination (a few ms across the whole map).
+  The road data doesn't join up cleanly: a road that meets another usually stops a few pixels short of it (or just
+  past it). So every road end is joined to each road within 12 px (about 32 m) at its closest point, and ends that are
+  still dead ends join the nearest road within 24 px; the player is assumed to drive across such gaps. A gap costs
+  1.5 × its length, so real road wins where there is a choice. With these rules the whole network is one connected
+  graph.
+- **Junctions vs bridges:** where two lines cross away from their ends, the data (2D lines only, no height or road
+  type) can't say whether the roads meet or one passes over the other. A sample of these crossings on the map showed
+  overpasses (expressways, interchanges, elevated city roads), real at-grade crossings, and about a third that are one
+  road drawn as two overlapping lines weaving across each other. So:
+  - near a road's end (within 12 px): a junction whose road end overshoots, free to use;
+  - one road drawn twice (the two lines stay within 5 px of each other for most of 40 px either side): free to use.
+    This covers 240 of the 820 mid-road crossings;
+  - every other crossing is unknown and turning there costs an extra 150 px (about 400 m). Measured on the real
+    network, routes are then at most a third longer than if all of them were junctions (95 % within 7 %), while a
+    likely bridge is only used for a large saving. Never using them was much worse (5 % of routes 40 % longer, the
+    worst 8.7×), so many of them are real junctions;
+  - if the car leaves the route within 60 m of an unknown crossing the route turned at (a turn that wasn't there, or
+    that the player skipped), the new routes to that destination avoid it (`missedCrossings` in `routeTracker.ts`,
+    `avoidCrossings` in `findRoute`), so the GPS never keeps sending the player back to a bridge.
+  The geometry can't do better on its own. Telling them apart for certain would need heights: the game's telemetry
+  has the car's elevation (`positionY`), so driving across a crossing on each road would show whether they meet.
+  `routeTracker.ts` moves the car along the route (forward only, within 600 m per update), keeps the last good
+  position while the car is off the route, and decides when to reroute and when the car has arrived; a car that starts
+  off the road is not "off the route" while it heads for the route's start.
+
+**Map markers** (experimental, only with Settings → Features → Map markers on): places from the community map at
+fh6hub (races, PR stunts, barn finds, houses, landmarks, ...) on the dashboard map, north-up and car view, and on
+the expanded map. Not on the instrument clusters' maps.
+- **Data:** `public/maps/markers.json` (`MARKERS_URL` in `config/markers.ts`), made from fh6hub's marker list with a
+  local conversion script (kept outside the repository, with the source data). Seasonal markers (any `markerType`
+  with "seasonal" in it) are left out: they change with each season, so a fixed list would show stale ones. Photo
+  challenges and treasure chests are left out too. A few hand-made markers that the list lacks (such as the Drift
+  Attack track) are merged in from a small extra list, placed approximately on the same image; their `percentX` /
+  `percentY` are worked out from that image's size. Each marker has a UUID `id` (derived from fh6hub's id, so it stays
+  the same when the data is converted again), `name`, `category`, `markerType`,
+  `markerLabel`, `layer`, `notes`, and its spot on fh6hub's own map image: `mapX` / `mapY` in that image's pixels and
+  `percentX` / `percentY`. The file's header has that image's size (`image`) and `toWorld`, the affine from its pixels
+  to Forza world X / Z, fitted from the hundreds of markers fh6hub also lists with world positions (it fits to
+  within a millimetre). So markers go map → world → this map through the active calibration, exactly like the car,
+  and line up with where the car is in the game (`lib/markers/markers.ts`, pure, with tests; nothing shows until the
+  map is calibrated).
+- **Markers** (`features/markers/components/MarkerLayer.tsx`, `MarkerBadge.tsx` for the menu and popup): one Leaflet
+  marker each (only those near the view), a 30 px white square with rounded corners inside a 44 px touch target, below
+  the car and the GPS pin. It holds the type's icon: a 48 px PNG with its own white background
+  (`public/maps/marker-icons/<markerType>.png`, the style's `image`), or, for a type without one, its lucide icon in the
+  type's colour (`MARKER_STYLES` in `config/markers.ts`; every type has its own icon and colour, and a type missing
+  there shows a grey pin). The lucide icons are SVG symbols drawn once per map and referenced with `<use>`, so the HTML
+  stays small. leaflet.css gives marker-pane images `width: auto` outside any CSS layer, so an unlayered rule in
+  `index.css` makes the PNGs fill their square. In the car view they look as on the north-up map (see below).
+- **Markers in the car view** (`features/map/components/CarViewOverlay.tsx`; map markers and the GPS pin): the car
+  view turns the map by -heading and tilts it back 45° in perspective, which would lay markers flat on the road and
+  shrink them with distance. So they aren't drawn in the tilted map at all: they are drawn flat over it, in the car
+  view's untilted frame, at the screen spot where the map shows their point, and look exactly as on the north-up map.
+  `CarCentricFrame` gives the map a `CarViewContext` (`features/map/lib/carViewContext.ts`: the frame, the map's
+  current turn and the frame's size) and calls its subscribers after each turn of the map, once the map has followed
+  the car. `CarViewOverlay` then works out each item's screen spot with `projectToCarView`
+  (`features/map/lib/carView.ts`, pure, with tests: the same turn, tilt and perspective as the frame's CSS, from the
+  map's centre and zoom), keeps only the items on screen in the DOM (about ten markers), and moves each with one
+  `transform`; React only renders when items come into or leave view. Measured in the browser, it lines up with the
+  map to within a couple of pixels.
+  Drawing them inside the tilted map instead (an earlier version stood them up in 3D, following CSS variables set
+  every frame) made the browser restyle all ~500 markers, with their SVG `<use>` copies, on every frame: about 10 fps
+  while driving, against 80+ now.
+- **Popup:** a tap on a marker shows its `markerLabel` (the type, e.g. "Speed Trap") as the title and its `notes` below;
+  a tap on the map, its X or the marker again closes it. On a flat map it sits above the marker (a zero-size marker
+  holding a React portal, not a Leaflet popup, which would turn with the car view). In the car view a card far up the
+  tilted road would be too small to read, so it shows at the top of the map's untilted frame (`CarViewContext`) and the
+  marker is highlighted. That frame is its own stacking context (its perspective), under the season buttons and the
+  map's buttons, so the card sits where they aren't (fixed offsets in `MarkerPopup`; keep them in step if those buttons
+  move or change size): at the top centre, between them, from 1536 px wide (Tailwind's 2xl) with no dock screen open and
+  the marker menu closed; otherwise below the season buttons and left of the map's buttons (and of the marker menu, when
+  it is open), narrowing on small screens. On the expanded map a tap on a marker doesn't drop a GPS pin.
+- **GPS destination** (only with GPS navigation on too): the popup gets **Navigate here**, on the dashboard map
+  (north-up or car view) and the expanded map. It picks the marker like a landmark (`selectLandmark`, at the marker's
+  spot on this map) and starts the navigation at once, with no second tap; on the expanded map it also closes that
+  map, as its Start Navigation does. The route and the distance banner with its end button then show as for any
+  destination. The destination's name comes from `markerDestinationName`: the marker's
+  `name`, or its `notes` when the name is only the type ("Barn Find" → "1971 Nissan Skyline 2000GT-R"), cut before
+  " - " details. The card stops its clicks from reaching the map: React handles them at the portal's container, inside
+  the map, so a button that removes the card would otherwise reach Leaflet as a tap on the map.
+- **Marker menu** (`MarkerPanel.tsx`): the markers button (with the map's buttons, on both maps) opens a side panel
+  like the calibration one, listing every type grouped by layer with its icon, colour and count, a checkbox per type
+  and per layer, and Show all / Hide all. The layers come in the order of `MARKER_LAYER_ORDER` (`config/markers.ts`:
+  races first, collectibles last); a layer not listed there goes at the end. Types within a layer are alphabetical. Which types are hidden is remembered (`markerStore`, `fi.map-markers`,
+  kept as the hidden list so a new type in the data shows by default); mascots and XP boards (200 each) start hidden.
+  The menu's open state is in `uiStore.markerMenuOpen` (not persisted); calibrating and opening or closing the
+  expanded map close it.
 
 ## Instrument clusters
 
@@ -322,7 +473,8 @@ details panel, screens or dashboard map are rendered there (the cluster draws it
   dashboard opened the page, so the browser's back button doesn't return to the cluster, and replaces the page with the
   dashboard when it was opened directly (bookmark, reload). The cluster list is still open on return.
 - **Fed by the root services:** `TelemetryConnection`, `RadioEngine` and `AutoGearbox` stay mounted at the app root
-  across pages, so the radio keeps playing and the auto gearbox keeps shifting. `DragyTracker` only runs on the
+  across pages, so the radio keeps playing, the auto gearbox keeps shifting and a GPS route keeps up (the cluster
+  maps show it). `DragyTracker` only runs on the
   dashboard (`useMatch("/")`), so nothing is timed behind a cluster.
 - **Any screen shape:** clusters must fit desktops, tablets and phones, portrait included, so the landscape overlay
   (phones in portrait) is only shown on the dashboard.
@@ -478,14 +630,17 @@ restarted every frame they flicker on slow devices (as the car marker did).
 web/src/
   app/                 App root and routes (dashboard, cluster pages), providers (Query, Tooltip, Toaster, theme),
                        error boundary
-  api/                 HTTP functions (fetch wrapper, server status, radio-browser.info, cars)
+  api/                 HTTP functions (fetch wrapper, server status, radio-browser.info, cars, the map's road file,
+                       map markers)
   hooks/
     queries/           TanStack Query hooks + query-key factory (one hook per file)
     useClock, useWakeLock, useFullscreen, useMediaQuery, useElementHeight, useElementSize
   stores/              Zustand stores
     telemetryStore     live data from the WebSocket (packet, status, trail)
     settingsStore      persisted user preferences
-    uiStore            active screen, map mode, split view (screen + split persisted)
+    uiStore            active screen, map mode, split view, expanded map, marker menu (screen + split persisted)
+    navigationStore    GPS destination being picked / navigated to, route ahead (navigated destination persisted)
+    markerStore        map marker types hidden in the marker menu (persisted)
     radioStore         country, station, play intent, volume (persisted)
     gearboxStore       drive mode, auto gearbox on/off (persisted)
     keybindsStore      keys for shift up / down and convertible (persisted)
@@ -495,9 +650,12 @@ web/src/
     telemetry/         framework-agnostic WebSocket client (reconnect, ping)
     map/calibration.ts world→image transform math (+ tests)
     map/season.ts      weekly season rotation: season at a time, next change (+ tests)
+    navigation/        road file decoding, road graph with gap bridging, A* routes, route progress (+ tests)
+    markers/           markers file decoding, marker world position, type list, destination name (+ tests)
     radio/             radio-browser.info response mapping and country search (+ tests)
     format.ts          units, lap times (dayjs)
-  config/              env/endpoints, map images + season rotation, radio-browser.info mirrors, default keybinds
+  config/              env/endpoints, map images + season rotation + road file, landmarks, map marker styles,
+                       radio-browser.info mirrors, default keybinds
   components/
     ui/                shadcn/ui primitives (add more: npx shadcn@latest add <name>)
     layout/            InfotainmentShell, GearRail, Dock
@@ -513,7 +671,9 @@ web/src/
     carStats/          Car stats screen: current car's records, filterable / sortable / paged records table
     clusters/          Instrument cluster picker (screen), cluster page, the cluster kit (reading hooks, stage, dials,
                        gauges, map; + tests) and the clusters themselves (designs/)
-    map/               Leaflet map, car marker, trail, follow, calibration UI
+    map/               Leaflet map, car marker, trail, follow, calibration UI, expanded map
+    navigation/        NavigationEngine (headless GPS), route layer, destination picker, navigation card and banner
+    markers/           map marker layer and popup, marker menu
     radio/             RadioEngine (headless audio), MiniPlayer, DockVolume, RadioScreen
     screens/           screen registry, overlay host
     settings/          Settings screen and sections
@@ -554,6 +714,10 @@ per file in `hooks/queries/`, keys from `queryKeys`.
    - use **Mirror Z** (2-point similarity) or **Heading offset** if the car moves or points the wrong way
 4. **Export** the calibration and paste the JSON into `DEFAULT_CALIBRATION` in `config/map.ts`, so every device
    starts calibrated. Calibrations are stored per map `id` in localStorage; **Import** loads an exported file.
+5. Optional, for GPS navigation: make a road file from road polylines in the map's pixels
+   (`python tools/make_road_network.py roads-pixels.json web/public/maps/roads-<id>.json --map-id <id>`) and set
+   `roadsUrl`. The file is tagged with the map id and ignored for any other map. Without it, the expanded map still
+   opens but says road data isn't available.
 
 The math (`lib/map/calibration.ts`) is a least-squares **similarity** (2+ points) or **affine** (3+ points)
 transform from Forza world X/Z (metres) to image pixels. Tiled maps use the same pixel coordinates as the whole image.

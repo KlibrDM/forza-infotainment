@@ -42,6 +42,13 @@ export type MapConfig = {
   height: number;
   /** Zoom limits per view mode (north-up and car-centric). Calibration uses the north-up limits. */
   zoom: Record<MapViewMode, ViewZoom>;
+  /** Zoom limits of the expanded (full view) map, which is always north-up. */
+  expandedZoom: ViewZoom;
+  /**
+   * Road network for GPS routes (`tools/make_road_network.py`), in this map's pixels and tagged with its `id`. Maps
+   * without one can't route: the expanded map still opens, but says navigation isn't available.
+   */
+  roadsUrl?: string;
 };
 
 /**
@@ -67,6 +74,7 @@ export const PLACEHOLDER_MAP_CONFIG: MapConfig = {
     north: { min: -1, max: 2, initial: 0.5 },
     car: { min: 0, max: 2.5, initial: 1.5 },
   },
+  expandedZoom: { min: -2, max: 2, initial: 0 },
 };
 
 export const PLACEHOLDER_CALIBRATION: CalibrationData = {
@@ -105,6 +113,8 @@ export const MAP_CONFIG: MapConfig = {
     north: { min: -1, max: 2, initial: 0.5 },
     car: { min: 0.5, max: 2.5, initial: 1.5 },
   },
+  expandedZoom: { min: -2, max: 2, initial: 0 },
+  roadsUrl: "/maps/roads.json",
 };
 
 /** Calibration shipped for the active map (exported from the in-app calibration panel). */
