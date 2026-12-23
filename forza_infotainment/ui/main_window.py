@@ -193,9 +193,7 @@ class MainWindow(QMainWindow):
             self.game_page.set_busy(False)
             self.quick_page.set_busy(False)
             if error is not None:
-                message = f"Could not start the listener: {error}. Is another app using this port?"
-                self.game_page.show_error(message)
-                self.quick_page.show_error(message)
+                self._show_udp_error(error)
         elif name == "web_restart":
             self.server_page.set_busy(False)
             if error is not None:
@@ -211,6 +209,17 @@ class MainWindow(QMainWindow):
         elif name == "web_rollback" and error is not None:
             self.server_page.show_error(f"Web server is offline: {error}. Pick another port.")
         self._refresh()
+
+    def _show_udp_error(self, error: object) -> None:
+        message = f"Could not start the listener: {error}. Is another app using this port?"
+        self.game_page.show_error(message)
+        self.quick_page.show_error(message)
+
+    def show_startup_errors(self) -> None:
+        """Show why the listener didn't auto-start. Call once, after ``backend.start()``."""
+        snap = self.backend.snapshot()
+        if self.config.udp_autostart and not snap.udp_running and snap.udp_error:
+            self._show_udp_error(snap.udp_error)
 
     def _save_config(self) -> None:
         try:

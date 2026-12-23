@@ -1,7 +1,10 @@
 """Config loading must be strict: the JSON file is user-editable."""
 
+from types import SimpleNamespace
+
 import pytest
 
+from forza_infotainment.app import run_headless
 from forza_infotainment.config import AppConfig
 from forza_infotainment.server.hub import origin_matches_host
 
@@ -9,11 +12,39 @@ from forza_infotainment.server.hub import origin_matches_host
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [(True, True), (False, False), ("true", True), ("false", False), (" FALSE ", False),
-     ("no", False), (1, False), (0, False), (None, False), ([], False)],
+     ("no", True), (1, True), (0, True), (None, True), ([], True)],
 )
 def test_udp_autostart_parsing(raw, expected):
-    # Anything that isn't clearly a boolean falls back to the default (False).
+    # Anything that isn't clearly a boolean falls back to the default (True).
     assert AppConfig.from_dict({"udp_autostart": raw}).udp_autostart is expected
+
+
+def test_udp_autostart_is_on_by_default():
+    assert AppConfig().udp_autostart is True
+    assert AppConfig.from_dict({}).udp_autostart is True
+
+
+@pytest.mark.parametrize("saved", [True, False])
+@pytest.mark.parametrize("start_udp", [True, False])
+def test_headless_listener_follows_the_command_line(monkeypatch, saved, start_udp):
+    seen = []
+
+    class FakeBackend:
+        def __init__(self, cfg):
+            self.cfg = cfg
+
+        def start(self):
+            seen.append(self.cfg.udp_autostart)
+
+        def snapshot(self):
+            return SimpleNamespace(http_running=False, http_error="stop here")
+
+        def shutdown(self):
+            pass
+
+    monkeypatch.setattr("forza_infotainment.backend.Backend", FakeBackend)
+    assert run_headless(AppConfig(udp_autostart=saved), start_udp=start_udp) == 1
+    assert seen == [start_udp]
 
 
 def test_numeric_fields_reject_booleans_and_fractions():

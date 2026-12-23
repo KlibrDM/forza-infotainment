@@ -77,6 +77,7 @@ def make_config(web_root: Path, tmp_path: Path) -> AppConfig:
     return AppConfig(
         udp_host="127.0.0.1",
         udp_port=free_port(socket.SOCK_DGRAM),
+        udp_autostart=False,  # tests start the listener themselves
         http_host="127.0.0.1",
         http_port=free_port(socket.SOCK_STREAM),
         web_root=str(web_root),
@@ -292,6 +293,7 @@ def test_stats_survive_a_restart(web_root: Path, tmp_path: Path):
     cfg = AppConfig(
         udp_host="127.0.0.1",
         udp_port=free_port(socket.SOCK_DGRAM),
+        udp_autostart=False,  # tests start the listener themselves
         http_host="127.0.0.1",
         http_port=free_port(socket.SOCK_STREAM),
         web_root=str(web_root),

@@ -45,7 +45,7 @@ Settings are stored in `%APPDATA%\ForzaInfotainment\config.json` and logs in `%A
 | ---------------- | --------- | --------------------------------------------------- |
 | `udp_host`       | `0.0.0.0` | Interface the UDP listener binds to                 |
 | `udp_port`       | `5300`    | Must match "Data Out IP Port" in the game           |
-| `udp_autostart`  | `false`   | Start the listener when the app opens               |
+| `udp_autostart`  | `true`    | Start the listener when the desktop app opens       |
 | `packet_format`  | `auto`    | `auto`, `fh_dash`, `fm7_dash`, `fm2023_dash`, `sled` |
 | `http_host`      | `0.0.0.0` | Interface the web server binds to                   |
 | `http_port`      | `8080`    | Port for the web app and WebSocket                  |
