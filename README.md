@@ -80,7 +80,9 @@ In Forza Horizon 6, go to **Settings → HUD and Gameplay**, scroll to the botto
 | Data Out IP Address | `127.0.0.1` if the game runs on this PC; otherwise the address the app shows |
 | Data Out IP Port    | The port the app shows (default `5300`)                                       |
 
-Then press **Start listener** in the app. Its status turns green once data arrives (start driving if it doesn't).
+The app listens for the game as soon as it opens. Its status turns green once data arrives (start driving if it
+doesn't). If it says **Listener stopped**, press **Start listener**; to have that happen by itself, tick **Start
+automatically when the app opens**.
 
 ### 3. Open the screen
 

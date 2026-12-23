@@ -50,7 +50,7 @@ class AppConfig:
     # UDP listener (Forza "Data Out" target)
     udp_host: str = "0.0.0.0"
     udp_port: int = 5300
-    udp_autostart: bool = False
+    udp_autostart: bool = True
     packet_format: str = "auto"
 
     # HTTP + WebSocket server

@@ -44,6 +44,7 @@ def run_gui(config: AppConfig, config_path: Path) -> int:
     backend = Backend(config, radio=radio)
     window = MainWindow(backend, config, config_path, log_handler)
     backend.start()  # after the window exists so startup logs appear in the Logs page
+    window.show_startup_errors()
     window.show()
     try:
         return app.exec()

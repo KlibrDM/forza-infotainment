@@ -52,13 +52,10 @@ def run_headless(cfg: AppConfig, start_udp: bool) -> int:
     from forza_infotainment.backend import Backend
     from forza_infotainment.netinfo import lan_ips
 
+    # Headless, the command line decides, not the saved desktop setting (cfg is never saved here).
+    cfg.udp_autostart = start_udp
     backend = Backend(cfg)
     backend.start()
-    if start_udp and not cfg.udp_autostart:
-        try:
-            backend.start_udp().result(10)
-        except OSError:
-            pass
 
     snap = backend.snapshot()
     if not snap.http_running:
