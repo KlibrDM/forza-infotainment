@@ -106,14 +106,25 @@ The logic is in `features/gearbox/lib/gearChange.ts` (+ tests). At these speeds 
 shift, so the two don't fight.
 
 **Vehicle details panel:** clock and link status, speed / RPM (the gear is in the gear rail), the car's class and PI,
-and a top-down car whose front wheels turn with the steering input (`features/vehicle/lib/steering.ts`; Forza only
+and two views to swipe between: a top-down car and a g-force meter. The car's front wheels turn with the steering input (`features/vehicle/lib/steering.ts`; Forza only
 reports the input, so the drawn lock is a display choice, not the real wheel angle). The lock shrinks smoothly with
 speed, like a real car where a small input at speed is a big change of direction: ±30° standing still, 18° at
-40 km/h, about 13° at 100 km/h and 10° at 200 km/h, never under 6°. The car fills the height
-left in the panel, minus 2rem above and below, without stretching, and is hidden when it would be under 120 px tall,
-e.g. on phones. On screens up to 480 px tall (phones; the `short:` variant in `index.css`) the class / PI row is
+40 km/h, about 13° at 100 km/h and 10° at 200 km/h, never under 6°. The views fill the height
+left in the panel without stretching, and are hidden when that is 184 px or less, e.g. on phones. On screens up to 480 px tall (phones; the `short:` variant in `index.css`) the class / PI row is
 hidden and the speed readout is smaller. The radio **mini player** (station, status, previous / play-pause / next; tap
 the station to open the Media screen) is pinned to the bottom of the panel.
+
+**Vehicle panel views:** swipe left on the car for the **g-force meter** and right to go back (a mouse can drag too),
+or click the dots below. The choice is remembered (`uiStore.vehicleView`). `components/VehicleViews.tsx` does the
+swiping with dnd-kit; when a swipe counts is in `lib/swipe.ts` (30% of the width, or a quick flick). Vertical swipes
+still scroll the panel. Only the view on screen is mounted, except while sliding, so hidden views cost nothing per
+telemetry frame. To add a view, put its id in `VEHICLE_VIEW_IDS` (`lib/vehicleViews.ts`) and its component in
+`VEHICLE_VIEWS` (`views.ts`); the dots follow.
+
+The meter's dot moves the way the driver is pushed: up when braking, down when accelerating, and to the outside of a
+turn (left in a right turn). The circles are 0.5, 1, 1.5 and 2 g. Above 2 g (both directions combined) the dot stays
+on the outer circle, while the numbers on the four sides keep showing the real force toward that side. The math is in
+`lib/gForce.ts`, from Forza's `accelerationX` / `accelerationZ` (m/s², the car's own frame).
 
 **Auto gearbox:** the **AUTO** button at the top of the gear rail turns it on (shown once Settings → Features → Game
 controls is on); **Comfort / Dynamic / Sport** above the
@@ -269,7 +280,7 @@ Sorting, filter and paging helpers are pure and tested (`features/carStats/lib/`
 **Instrument cluster** (dock, gauge icon, after Car stats) lists the instrument clusters; each opens full screen on
 its own page. See [Instrument clusters](#instrument-clusters).
 
-**Restored after a refresh:** the open dock screen and the split view choice are remembered (`uiStore`, `fi.ui` in
+**Restored after a refresh:** the open dock screen, the split view choice and the vehicle panel view are remembered (`uiStore`, `fi.ui` in
 localStorage), so reloading the page reopens the same screen in the same layout. An unknown screen id (for example
 after an update renames one) opens nothing; see `features/screens/lib/screenLayout.ts`. Map calibration mode is not
 remembered: a reload always returns to the normal map.
@@ -661,8 +672,8 @@ web/src/
     layout/            InfotainmentShell, GearRail, Dock
   features/
     telemetry/         TelemetryConnection (WebSocket → store), link status hook
-    vehicle/           details panel and its widgets (speed, car identity, steering car diagram), convertible /
-                       track / drift mode button (gear rail)
+    vehicle/           details panel and its widgets (speed, car identity, swipeable views: steering car diagram and
+                       g-force meter), convertible / track / drift mode button (gear rail)
     gearbox/           AutoGearbox (headless), drive mode selector, AUTO toggle, drag gear selector,
                        shift rules and gear-change sequencing (+ tests)
     stats/             Live stats screen (grouped telemetry statistics)

@@ -29,6 +29,8 @@ your home network, and put it next to your wheel or monitor.
   to choose from, from classic analog dials to fully digital ones, some with the live map. Pick one under
   **Instrument cluster** in the bottom bar; the X in the top-right corner takes you back. The radio keeps playing,
   and the AUTO button there turns the automatic gearbox on or off.
+- **G-force meter:** swipe left on the car in the left panel (or click the dots below it) to see the g-forces when you
+  accelerate, brake and corner. Swipe right to get the car back.
 - **Live stats:** pedals, steering, engine, tyres, g-forces and race info, updated live.
 - **Live chart:** the last 10, 20 or 30 seconds of power, torque, boost, speed, RPM, throttle, brake and gear as lines
   on one chart. Tap the values at the top to choose which ones are drawn. On a slow tablet, lower the updates per
