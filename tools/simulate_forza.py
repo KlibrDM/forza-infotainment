@@ -20,6 +20,7 @@ from forza_infotainment.telemetry.packet import FORMATS  # noqa: E402
 
 
 DRAG_CYCLE_S = 30.0
+G = 9.80665  # m/s²
 
 
 def drag_speed(t: float) -> float:
@@ -38,14 +39,21 @@ def drag_speed(t: float) -> float:
     return max(0.0, v_end * (1 - (x - 24.0) / 4.0))
 
 
+def cruise_phase(t: float) -> float:
+    """0..1 accelerate/brake cycle when not doing drag runs."""
+    return (math.sin(t * 0.4) + 1) / 2
+
+
+def car_speed(t: float, drag: bool) -> float:
+    """Speed (m/s) at time t."""
+    return drag_speed(t) if drag else 5 + cruise_phase(t) * 70
+
+
 def build_packet(t: float, fmt_name: str = "fh_dash", drag: bool = False, car: int = 3001) -> bytes:
     fmt = FORMATS[fmt_name]
-    if drag:
-        speed = drag_speed(t)
-        phase = min(1.0, speed / 85.0)
-    else:
-        phase = (math.sin(t * 0.4) + 1) / 2  # 0..1 accelerate/brake cycle
-        speed = 5 + phase * 70  # m/s
+    speed = car_speed(t, drag)
+    phase = min(1.0, speed / 85.0) if drag else cruise_phase(t)
+    steer = math.sin(t * 1.3)
     max_rpm, idle = 8000.0, 900.0
     gear = 1 + min(5, int(phase * 6))
     rpm = idle + (max_rpm - idle) * ((phase * 6) % 1.0) * 0.85 + 400
@@ -61,6 +69,10 @@ def build_packet(t: float, fmt_name: str = "fh_dash", drag: bool = False, car: i
         engineMaxRpm=max_rpm,
         engineIdleRpm=idle,
         currentEngineRpm=rpm,
+        # Car's local frame: X right, Z forward. Forwards it matches the speed; sideways it follows the steering (up to
+        # 1.6 g, more than the gentle loop on the map would give), so the g-force meter also goes past its 2 g circle.
+        accelerationX=0.0 if drag else 1.6 * G * steer,
+        accelerationZ=(car_speed(t + 0.01, drag) - car_speed(t - 0.01, drag)) / 0.02,
         velocityZ=speed,
         yaw=yaw,
         positionX=pos_x,
@@ -79,7 +91,7 @@ def build_packet(t: float, fmt_name: str = "fh_dash", drag: bool = False, car: i
         accel=int(255 * phase),
         brake=int(255 * (1 - phase)) if phase < 0.15 else 0,
         gear=gear,
-        steer=int(80 * math.sin(t * 1.3)),
+        steer=int(80 * steer),
         carOrdinal=car,
         carClass=5,  # S2, matching PI 850 in FH6
         carPerformanceIndex=850,
